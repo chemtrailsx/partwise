@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Plus, Car, ChevronRight, Zap, PackageSearch } from "lucide-react";
-import { api, type ROSummary } from "../api";
+import { api, can, type ROSummary } from "../api";
 import { DecisionChip, StatusPill, inr, Stat, Spinner } from "../ui";
 
 interface IdleMatch { ro_id: string; customer: string; vehicle: string; part: string; inventory_id: number; rooftop: string; distance_km: number; condition: string; grade: string | null; price: number; savings: number; days_in_stock: number }
@@ -45,12 +45,12 @@ export default function ROList() {
           <p className="mt-1 text-slate-400">Every part line is checked against live stock at all rooftops before the customer sees a quote.</p>
         </div>
         <div className="flex gap-2">
-          {open > 0 && (
+          {open > 0 && can("advisor") && (
             <button onClick={analyzeAll} disabled={busy} className="btn-ghost">
               {busy ? <Spinner /> : <Zap size={16} />} Run PartWise on {open} open RO{open > 1 ? "s" : ""}
             </button>
           )}
-          <Link to="/ros/new" className="btn-primary"><Plus size={16} /> New repair order</Link>
+          {can("advisor") && <Link to="/ros/new" className="btn-primary"><Plus size={16} /> New repair order</Link>}
         </div>
       </div>
 

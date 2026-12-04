@@ -95,6 +95,12 @@ def template(facts: dict) -> dict:
             "customer_message": "This is a safety part, so we always fit a brand-new one.",
             "key_factors": ["safety-critical", "new only"],
         }
+    if d == "WARRANTY" and any(r.startswith("RECALL-01") for r in facts["rules_fired"]):
+        return {
+            "advisor_reason": "Open manufacturer recall for this vehicle and part (RECALL-01): the OEM replaces it free; claim goes to the recall campaign.",
+            "customer_message": f"Good news: your car has an open manufacturer recall for the {_lc(part)}, so it is replaced free with an updated part.",
+            "key_factors": ["open recall", "₹0 to customer"],
+        }
     if d == "WARRANTY":
         which = "extended" if facts["vehicle"]["extended_warranty_active"] and not facts["vehicle"]["factory_warranty_active"] else "factory"
         return {

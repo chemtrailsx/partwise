@@ -6,7 +6,7 @@ import { Stat, inr, inrShort, kg } from "../ui";
 
 interface Dash {
   days: number;
-  kpis: { lines_analyzed: number; co2_saved_kg: number; customer_savings_inr: number; recycled_uptake: number; wait_days_avoided: number; idle_value_moved: number; savings_per_ro_line: number; green_parts_fitted: number };
+  kpis: { lines_analyzed: number; co2_saved_kg: number; customer_savings_inr: number; recycled_uptake: number; wait_days_avoided: number; idle_value_moved: number; savings_per_ro_line: number; green_parts_fitted: number; dealer_margin_inr: number; avg_margin_green_inr: number; avg_margin_new_inr: number };
   weekly: { week: string; co2: number; co2_per_day: number; savings: number; lines: number; uptake: number }[];
   by_rooftop: { rooftop: string; co2: number; savings: number; uptake: number }[];
   by_category: { category: string; co2: number; count: number }[];
@@ -58,6 +58,17 @@ export default function Dashboard() {
         <Stat label="Customer savings" value={inrShort(k.customer_savings_inr)} sub={`${inr(k.savings_per_ro_line)} avg per green part`} accent />
         <Stat label="Recycled uptake" value={`${Math.round(k.recycled_uptake * 100)}%`} sub="when a safe alternative existed" />
         <Stat label="Wait days avoided" value={k.wait_days_avoided.toFixed(0)} sub={`${k.green_parts_fitted} green parts fitted`} />
+      </div>
+
+      <div className="card border-mint-700/50 p-5">
+        <div className="mb-3 font-bold">Dealer view: does it pay?</div>
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <Stat label="Parts gross margin" value={inrShort(k.dealer_margin_inr)} sub={`last ${days} days`} />
+          <Stat label="Avg margin per green part" value={inr(k.avg_margin_green_inr)} sub={`vs ${inr(k.avg_margin_new_inr)} per new part`} accent={k.avg_margin_green_inr >= k.avg_margin_new_inr} />
+          <Stat label="Idle stock turned into cash" value={inrShort(k.idle_value_moved)} sub="parts unsold 12+ months" accent />
+          <Stat label="Customers kept" value={`${k.green_parts_fitted}`} sub="jobs that would often go to a local garage on price" />
+        </div>
+        <div className="mt-2 text-[11px] text-slate-500">Green parts earn a higher margin percentage (cheap salvage or exchange cost) on a lower price, and they release cash tied up in old stock. Margin assumptions are set in rules.yaml (dealer section).</div>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-3">

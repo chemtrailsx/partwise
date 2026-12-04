@@ -155,6 +155,23 @@ LISTINGS = [
 MAKES = ["Maruti", "Hyundai", "Tata", "Mahindra", "Honda", "Kia", "Toyota"]
 
 
+RECALLS = [
+    # campaign, make_model, year_from, year_to, part, title, remedy (illustrative)
+    ("RC-2025-014", "Honda City", 2014, 2016, "STM-1180", "Starter motor solenoid may fail to engage",
+     "Free replacement with the updated OEM starter motor"),
+    ("RC-2026-002", "Maruti Baleno", 2019, 2020, "PWM-0340", "Power window motor may overheat",
+     "Free replacement with a revised OEM motor"),
+]
+
+
+def seed_extras(c):
+    """Idempotent: users and recall campaigns for databases created by earlier builds."""
+    from . import auth
+    auth.seed_users(c)
+    if not c.execute("SELECT COUNT(*) FROM recalls").fetchone()[0]:
+        c.executemany("INSERT INTO recalls VALUES (?,?,?,?,?,?,?)", RECALLS)
+
+
 def seed_marketplace(c):
     """Idempotent: adds marketplace partners to databases created before the marketplace existed."""
     if c.execute("SELECT COUNT(*) FROM suppliers").fetchone()[0]:
@@ -218,6 +235,7 @@ def seed():
         )
         _seed_history(c, rng)
         seed_marketplace(c)
+        seed_extras(c)
         db.audit(c, None, "system", "DEMO_SEEDED", {"rooftops": len(ROOFTOPS), "parts": len(PARTS)})
 
 
@@ -270,19 +288,27 @@ def _seed_history(c, rng: random.Random):
             idle = int(price * rng.uniform(0.4, 0.6)) if green and rng.random() < 0.55 else 0
             fee = 250 if green and rng.random() < 0.8 else 0
             ts = d.replace(hour=rng.randint(9, 18), minute=rng.randint(0, 59), second=0, microsecond=0)
+            # Dealer gross margin on the part (same assumptions as rules.yaml -> dealer)
+            if decision in ("WARRANTY",):
+                margin = 0
+            elif green:
+                margin = int((price - savings) * (0.45 if fee else 0.21))
+            else:
+                margin = int(price * 0.22)
             c.execute(
-                "INSERT INTO outcomes (ro_id, line_id, rooftop_id, part_id, category, decision, chosen_condition, had_alternative, savings_inr, co2_saved_kg, wait_days_saved, idle_value_moved, transfer_fee, created_at, features, accepted, make, source_kind) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                "INSERT INTO outcomes (ro_id, line_id, rooftop_id, part_id, category, decision, chosen_condition, had_alternative, savings_inr, co2_saved_kg, wait_days_saved, idle_value_moved, transfer_fee, created_at, features, accepted, make, source_kind, dealer_margin) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 (f"RO-{rng.randint(20000, 24700)}", None, roof, pid, cat, decision, cond, alt,
                  savings, co2_saved, wait_saved, idle, fee, ts.isoformat(timespec="seconds"),
                  json.dumps(feats) if feats else None, accepted,
                  rng.choices(MAKES, weights=[30, 22, 14, 12, 9, 7, 6])[0],
-                 ("store" if fee else rng.choice(["supplier", "oem"])) if green else "new"),
+                 ("store" if fee else rng.choice(["supplier", "oem"])) if green else "new", margin),
             )
 
 
 def ensure_seeded():
     if not db.row("SELECT 1 AS x FROM rooftops LIMIT 1"):
         seed()
-    elif not db.row("SELECT 1 AS x FROM suppliers LIMIT 1"):
+    elif not db.row("SELECT 1 AS x FROM suppliers LIMIT 1") or not db.row("SELECT 1 AS x FROM users LIMIT 1"):
         with db.tx() as c:
             seed_marketplace(c)
+            seed_extras(c)

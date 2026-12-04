@@ -82,6 +82,20 @@ class Workflow(BaseModel):
     require_technician_check: bool = True
 
 
+class Dealer(BaseModel):
+    """Gross margin the dealer keeps on the part price, by where the part comes from (assumptions)."""
+    new_part_margin: float = Field(default=0.22, ge=0, le=1)
+    store_used_margin: float = Field(default=0.45, ge=0, le=1)     # salvage / exchange stock bought cheaply
+    supplier_margin: float = Field(default=0.18, ge=0, le=1)
+    oem_exchange_margin: float = Field(default=0.25, ge=0, le=1)
+
+
+class Billing(BaseModel):
+    labour_rate_inr_per_hour: int = Field(default=950, ge=0)
+    gst_parts_pct: float = Field(default=18, ge=0, le=50)
+    gst_labour_pct: float = Field(default=18, ge=0, le=50)
+
+
 class RuleSet(BaseModel):
     version: int = 1
     scope: str
@@ -95,6 +109,8 @@ class RuleSet(BaseModel):
     green_points: GreenPoints
     marketplace: Marketplace = Marketplace()
     workflow: Workflow = Workflow()
+    dealer: Dealer = Dealer()
+    billing: Billing = Billing()
 
 
 def parse_rules(text: str) -> RuleSet:

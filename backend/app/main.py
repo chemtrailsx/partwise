@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import base64
+import contextvars
 import json
 import os
 import re
@@ -13,11 +14,11 @@ from datetime import date, datetime, timedelta
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, ValidationError, field_validator
 
-from . import db, diagnose, engine, explainer, grading, learning, llm, seed, speech, translate
+from . import auth, db, diagnose, engine, explainer, grading, learning, llm, seed, speech, translate
 from .rules import GRADE_ORDER, RuleSet, Weights, parse_rules, set_version
 
 app = FastAPI(title="PartWise API", version="1.0")
@@ -29,14 +30,120 @@ SUBSCRIPTION_PER_ROOFTOP_INR = 15000  # Tekion ARC add-on, per month
 _seeded = False
 
 
+CURRENT_USER: contextvars.ContextVar[dict | None] = contextvars.ContextVar("current_user", default=None)
+
+# Customer-facing and sign-in endpoints need no staff login.
+PUBLIC = [
+    ("GET", r"^/api/meta$"), ("POST", r"^/api/auth/login$"), ("GET", r"^/api/auth/demo$"),
+    ("POST", r"^/api/intake$"), ("POST", r"^/api/transcribe$"),
+    ("GET", r"^/api/customer/[^/]+$"), ("POST", r"^/api/customer/[^/]+/choose$"),
+    ("GET", r"^/api/inventory/\d+/photo$"),
+]
+# Who may do what (admin may do everything). Any other /api call needs any signed-in staff member.
+ROLE_RULES = [
+    ("POST", r"^/api/ros$", {"advisor"}),
+    ("POST", r"^/api/ros/[^/]+/analyze$", {"advisor"}),
+    ("POST", r"^/api/ros/[^/]+/approve$", {"advisor"}),
+    ("POST", r"^/api/ros/[^/]+/lines$", {"advisor"}),
+    ("DELETE", r"^/api/ros/[^/]+/lines/\d+$", {"advisor"}),
+    ("POST", r"^/api/ros/[^/]+/lines/\d+/inspect$", {"technician"}),
+    ("POST", r"^/api/ros/[^/]+/inspect-all$", {"technician"}),
+    ("POST", r"^/api/parts$", {"advisor", "parts"}),
+    ("POST", r"^/api/diagnose$", {"advisor"}),
+    ("POST", r"^/api/grade$", {"parts"}),
+    ("POST", r"^/api/inventory$", {"parts"}),
+    ("POST", r"^/api/marketplace/listings$", {"parts"}),
+    ("POST", r"^/api/marketplace/suppliers/[^/]+/toggle$", set()),
+    ("PUT", r"^/api/rules$", set()),
+    ("POST", r"^/api/learning/apply$", set()),
+    ("POST", r"^/api/admin/reset$", set()),
+]
+ROLE_WORDS = {"advisor": "a service advisor", "technician": "a technician", "parts": "a parts clerk"}
+
+
+def _required(method: str, path: str):
+    """None = public; 'staff' = any signed-in staff; set() = admin only; set of roles otherwise."""
+    if not path.startswith("/api/"):
+        return None
+    for m, rx in PUBLIC:
+        if m == method and re.match(rx, path):
+            return None
+    for m, rx, roles in ROLE_RULES:
+        if m == method and re.match(rx, path):
+            return roles
+    return "staff"
+
+
+def who(fallback: str = "Staff") -> str:
+    u = CURRENT_USER.get()
+    return u["n"] if u else fallback
+
+
 @app.middleware("http")
-async def _ensure_seeded(request: Request, call_next):
-    """Seed on first request (serverless hosts may skip ASGI startup events)."""
+async def _seed_and_authorize(request: Request, call_next):
+    """Seed on first request (serverless hosts may skip ASGI startup events), then check the staff login."""
     global _seeded
     if not _seeded:
         seed.ensure_seeded()
         _seeded = True
+    need = _required(request.method, request.url.path)
+    if need is None or request.method == "OPTIONS":
+        return await call_next(request)
+    header = request.headers.get("authorization", "")
+    user = auth.verify(header[7:] if header.lower().startswith("bearer ") else None)
+    if not user:
+        return JSONResponse({"detail": "Please sign in"}, status_code=401)
+    if need != "staff" and user["r"] != "admin" and user["r"] not in need:
+        allowed = " or ".join(ROLE_WORDS.get(r, r) for r in sorted(need)) if need else "the dealer admin"
+        return JSONResponse({"detail": f"Only {allowed} can do this. You're signed in as {auth.ROLES.get(user['r'], user['r'])}."}, status_code=403)
+    CURRENT_USER.set(user)
     return await call_next(request)
+
+
+class LoginBody(BaseModel):
+    username: str
+    password: str
+
+
+@app.post("/api/auth/login")
+def auth_login(body: LoginBody):
+    u = auth.login(body.username, body.password)
+    if not u:
+        raise HTTPException(401, "Wrong username or password")
+    token = auth.issue(u)
+    with db.tx() as c:
+        db.audit(c, None, u["name"], "SIGNED_IN", {"role": u["role"]})
+    return {"token": token, "user": auth.public_user(auth.verify(token))}
+
+
+@app.get("/api/auth/me")
+def auth_me():
+    return auth.public_user(CURRENT_USER.get())
+
+
+@app.get("/api/auth/demo")
+def auth_demo():
+    """Demo accounts for the login page (hidden when DEMO_PASSWORD is set)."""
+    if not auth.demo_hint_enabled():
+        return {"enabled": False}
+    return {"enabled": True, "password": auth.demo_password(),
+            "users": [{"username": u, "name": n, "role": r, "role_label": auth.ROLES[r]} for u, n, r in auth.DEMO_USERS]}
+
+
+class SwitchBody(BaseModel):
+    username: str
+
+
+@app.post("/api/auth/switch")
+def auth_switch(body: SwitchBody):
+    """Demo convenience: a signed-in user jumps to another demo role (only while demo accounts are shown)."""
+    if not auth.demo_hint_enabled():
+        raise HTTPException(403, "Role switching is only available in demo mode")
+    u = auth.login(body.username, auth.demo_password())
+    if not u:
+        raise HTTPException(404, "Unknown demo user")
+    token = auth.issue(u)
+    return {"token": token, "user": auth.public_user(auth.verify(token))}
 
 
 # ---------------------------------------------------------------- helpers
@@ -83,6 +190,7 @@ def ro_detail(ro_id: str) -> dict:
     ro["lines"] = lines
     ro["rooftop"] = db.row("SELECT * FROM rooftops WHERE id=?", (ro["rooftop_id"],))
     ro["transfers"] = db.rows("SELECT * FROM transfers WHERE ro_id=? ORDER BY id", (ro_id,))
+    ro["billing"] = current_rules().billing.model_dump()
     ro["sms"] = db.rows("SELECT * FROM sms_outbox WHERE ro_id=? ORDER BY id DESC", (ro_id,))
     return ro
 
@@ -156,8 +264,13 @@ def meta():
 
 @app.post("/api/admin/reset")
 def reset_demo():
+    # Keep the session-signing secret so staff stay signed in across a demo reset.
+    keep = db.row("SELECT value FROM app_settings WHERE key='auth_secret'")
     db.reset()
     seed.seed()
+    if keep:
+        with db.tx() as c:
+            c.execute("INSERT OR REPLACE INTO app_settings VALUES ('auth_secret', ?)", (keep["value"],))
     return {"ok": True}
 
 
@@ -262,7 +375,7 @@ def create_ro(body: NewRO):
         elif not db.row("SELECT 1 AS x FROM vehicles WHERE id=?", (vid,)):
             raise HTTPException(422, "Unknown vehicle")
         c.execute("INSERT INTO repair_orders (id, rooftop_id, vehicle_id, advisor, status, complaint, created_at) VALUES (?,?,?,?,?,?,?)",
-                  (ro_id, home_rooftop()["id"], vid, body.advisor, "open", body.complaint, db.now()))
+                  (ro_id, home_rooftop()["id"], vid, who(body.advisor), "open", body.complaint, db.now()))
         for l in body.lines:
             c.execute("INSERT INTO ro_lines (ro_id, part_id, labor_desc) VALUES (?,?,?)", (ro_id, l.part_id, l.labor_desc))
         db.audit(c, ro_id, "Tekion ARC", "RO_CREATED", {"lines": [l.part_id for l in body.lines]})
@@ -436,7 +549,7 @@ def approve(ro_id: str, body: ApproveBody, request: Request):
                 raise HTTPException(422, "An override needs a reason (it is written to the audit log)")
             c.execute("UPDATE ro_lines SET approved_option=?, override_reason=?, status='approved' WHERE id=?",
                       (a.option_id, a.override_reason if overridden else None, a.line_id))
-            db.audit(c, ro_id, body.advisor, "ADVISOR_OVERRIDE" if overridden else "ADVISOR_APPROVED",
+            db.audit(c, ro_id, who(body.advisor), "ADVISOR_OVERRIDE" if overridden else "ADVISOR_APPROVED",
                      {"line": a.line_id, "part": by_line[a.line_id]["part_name"], "option": a.option_id,
                       "recommended": rec["payload"]["recommended_id"], "reason": a.override_reason if overridden else None})
         link = str(request.base_url).rstrip("/") + f"/c/{token}"
@@ -446,8 +559,8 @@ def approve(ro_id: str, body: ApproveBody, request: Request):
         status = send_sms(ro["customer"]["phone"], sms_body)
         c.execute("INSERT INTO sms_outbox (ro_id, to_phone, body, link, status, created_at) VALUES (?,?,?,?,?,?)",
                   (ro_id, ro["customer"]["phone"], sms_body, f"/c/{token}", status, db.now()))
-        c.execute("UPDATE repair_orders SET status='awaiting_customer', customer_token=?, approved_at=? WHERE id=?",
-                  (token, db.now(), ro_id))
+        c.execute("UPDATE repair_orders SET status='awaiting_customer', customer_token=?, approved_at=?, advisor=? WHERE id=?",
+                  (token, db.now(), who(ro["advisor"]), ro_id))
         db.audit(c, ro_id, "Twilio", "SMS_SENT", {"to": "masked", "status": status})
     return ro_detail(ro_id)
 
@@ -485,6 +598,7 @@ def _customer_view(ro: dict) -> dict:
             "recommended_id": approved["id"], "chosen_id": l["chosen_option"],
             "message": rec["explanation"]["customer_message"],
             "inspected": l.get("tech_status") == "confirmed", "inspected_by": l.get("tech_by"),
+            "labour_inr": p.get("labour_inr", 0), "recall": p.get("recall"), "acknowledged": bool(l.get("customer_ack")),
             "options": [{
                 "id": o["id"], "kind": o["kind"], "grade": o["grade"], "price": o["price"],
                 "wait_days": o["wait_days"], "warranty_months": o["warranty_months"],
@@ -499,6 +613,7 @@ def _customer_view(ro: dict) -> dict:
         "vehicle": f"{ro['vehicle']['year']} {ro['vehicle']['make_model']}",
         "customer_first_name": cust["name"].split()[0], "green_points": cust["green_points"],
         "reward_threshold": rules.green_points.reward_threshold, "reward_name": rules.green_points.reward_name,
+        "billing": rules.billing.model_dump(),
         "lines": out_lines,
         "ledger": db.rows("SELECT points, co2_kg, note, created_at FROM green_ledger WHERE customer_id=? ORDER BY id DESC", (cust["id"],)),
     }
@@ -548,6 +663,7 @@ def customer_view(token: str, lang: str | None = None):
 
 class ChooseBody(BaseModel):
     choices: dict[int, str]
+    acknowledged: list[int] = []  # lines where the customer confirmed they understand the used part
 
 
 @app.post("/api/customer/{token}/choose")
@@ -564,6 +680,14 @@ def customer_choose(token: str, body: ChooseBody):
             option_id = vl["recommended_id"] if vl["fixed"] else body.choices.get(line_id, vl["recommended_id"])
             if option_id not in {o["id"] for o in vl["options"]}:
                 raise HTTPException(422, "Invalid option")
+            chosen_opt = next(o for o in vl["options"] if o["id"] == option_id)
+            if chosen_opt["kind"] in ("recycled", "remanufactured"):
+                if line_id not in body.acknowledged:
+                    raise HTTPException(422, f"Please confirm you understand the {chosen_opt['kind']} {vl['part'].lower()} before continuing")
+                ack = (f"Customer acknowledged: tested {chosen_opt['kind']} part"
+                       f"{' grade ' + chosen_opt['grade'] if chosen_opt.get('grade') else ''}, {chosen_opt['warranty_months']}-month written warranty")
+                c.execute("UPDATE ro_lines SET customer_ack=? WHERE id=?", (ack + " · " + db.now(), line_id))
+                db.audit(c, ro["id"], "Customer", "CUSTOMER_ACKNOWLEDGED", {"part": vl["part"], "statement": ack})
             line = by_line[line_id]
             p = line["recommendation"]["payload"]
             opt = engine.option_by_id(p, option_id)
@@ -607,12 +731,12 @@ def customer_choose(token: str, body: ChooseBody):
                     feats = learning.decision_features(g, new_opt)
                     accepted = int(opt["condition"] != "new")
             source_kind = "new" if opt["condition"] == "new" else (opt.get("supplier_kind") or "store")
-            c.execute("INSERT INTO outcomes (ro_id, line_id, rooftop_id, part_id, category, decision, chosen_condition, had_alternative, savings_inr, co2_saved_kg, wait_days_saved, idle_value_moved, transfer_fee, created_at, features, accepted, make, source_kind) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            c.execute("INSERT INTO outcomes (ro_id, line_id, rooftop_id, part_id, category, decision, chosen_condition, had_alternative, savings_inr, co2_saved_kg, wait_days_saved, idle_value_moved, transfer_fee, created_at, features, accepted, make, source_kind, dealer_margin) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                       (ro["id"], line_id, ro["rooftop_id"], line["part_id"], line["category"], line["recommendation"]["decision"],
                        opt["condition"], int(any(o["eligible"] and o["condition"] != "new" for o in p["options"])),
                        imp["savings_inr"], imp["co2_saved_kg"], imp["wait_days_saved"], idle_value, fee, db.now(),
                        json.dumps(feats) if feats else None, accepted,
-                       ro["vehicle"]["make_model"].split()[0], source_kind))
+                       ro["vehicle"]["make_model"].split()[0], source_kind, opt.get("dealer_margin", 0)))
             db.audit(c, ro["id"], "Customer", "CUSTOMER_CHOSE",
                      {"part": line["part_name"], "option": option_id, "type": opt["kind"], "savings_inr": imp["savings_inr"], "co2_saved_kg": imp["co2_saved_kg"]})
             db.audit(c, ro["id"], "PartWise → ARC", "ARC_WRITEBACK",
@@ -646,8 +770,8 @@ TECH_CHECKS = {
 
 def _set_tech(c, ro_id: str, line: dict, body: InspectBody):
     c.execute("UPDATE ro_lines SET tech_status='confirmed', tech_note=?, tech_checks=?, tech_by=?, tech_at=? WHERE id=?",
-              (body.note[:300], json.dumps(body.checks), body.technician, db.now(), line["id"]))
-    db.audit(c, ro_id, body.technician, "TECH_CONFIRMED", {"line": line["id"], "part": line["part_name"], "checks": body.checks, "note": body.note})
+              (body.note[:300], json.dumps(body.checks), who(body.technician), db.now(), line["id"]))
+    db.audit(c, ro_id, who(body.technician), "TECH_CONFIRMED", {"line": line["id"], "part": line["part_name"], "checks": body.checks, "note": body.note})
 
 
 @app.post("/api/ros/{ro_id}/lines/{line_id}/inspect")
@@ -659,7 +783,7 @@ def inspect_line(ro_id: str, line_id: int, body: InspectBody):
         raise HTTPException(404, "Line not found")
     if body.status == "not_needed":
         with db.tx() as c:
-            db.audit(c, ro_id, body.technician, "TECH_REJECTED_LINE", {"part": line["part_name"], "note": body.note})
+            db.audit(c, ro_id, who(body.technician), "TECH_REJECTED_LINE", {"part": line["part_name"], "note": body.note})
         return delete_line(ro_id, line_id)
     if body.status != "confirmed":
         raise HTTPException(422, "status must be confirmed or not_needed")
@@ -776,7 +900,7 @@ def toggle_supplier(sid: str):
         raise HTTPException(404, "Unknown supplier")
     with db.tx() as c:
         c.execute("UPDATE suppliers SET active=? WHERE id=?", (0 if s["active"] else 1, sid))
-        db.audit(c, None, "Dealer admin", "SUPPLIER_TOGGLED", {"supplier": s["name"], "active": not s["active"]})
+        db.audit(c, None, who("Dealer admin"), "SUPPLIER_TOGGLED", {"supplier": s["name"], "active": not s["active"]})
     return marketplace()
 
 
@@ -926,7 +1050,7 @@ def add_stock(body: StockBody):
         keep = {k: body.grading.get(k) for k in ("ai_grade", "grade", "confidence", "summary", "defects", "positives", "model")}
         keep["final_grade"] = body.grade
         c.execute("INSERT INTO part_photos VALUES (?,?,?,?,?)", (inv_id, mime, raw, json.dumps(keep, ensure_ascii=False), db.now()))
-        db.audit(c, None, body.graded_by, "PART_STOCKED", {"inventory_id": inv_id, "part": part["name"], "rooftop": body.rooftop_id,
+        db.audit(c, None, who(body.graded_by), "PART_STOCKED", {"inventory_id": inv_id, "part": part["name"], "rooftop": body.rooftop_id,
                                                            "ai_grade": ai_grade, "final_grade": body.grade,
                                                            "human_override": ai_grade not in (None, body.grade), "price": body.price})
     return {"inventory_id": inv_id, "photo": f"/api/inventory/{inv_id}/photo"}
@@ -1032,6 +1156,10 @@ def dashboard(days: int = 90):
             "recycled_uptake": round(len(green) / len(with_alt), 3) if with_alt else 0,
             "wait_days_avoided": sum(r["wait_days_saved"] for r in rows),
             "idle_value_moved": sum(r["idle_value_moved"] for r in rows),
+            "dealer_margin_inr": sum(r.get("dealer_margin") or 0 for r in rows),
+            "avg_margin_green_inr": round(sum(r.get("dealer_margin") or 0 for r in green) / len(green)) if green else 0,
+            "avg_margin_new_inr": round(sum(r.get("dealer_margin") or 0 for r in [x for x in rows if x["chosen_condition"] == "new" and x["decision"] != "WARRANTY"])
+                                        / max(1, len([x for x in rows if x["chosen_condition"] == "new" and x["decision"] != "WARRANTY"]))),
             "savings_per_ro_line": round(sum(r["savings_inr"] for r in green) / len(green)) if green else 0,
             "green_parts_fitted": len(green),
         },
@@ -1079,8 +1207,8 @@ def put_rules(body: RulesBody):
     version = last + 1
     text = set_version(body.yaml, version)
     with db.tx() as c:
-        c.execute("INSERT INTO rules_versions VALUES (?,?,?,?,?)", (version, text, db.now(), body.author, body.note or parsed.note))
-        db.audit(c, None, body.author, "RULES_PUBLISHED", {"version": version, "note": body.note})
+        c.execute("INSERT INTO rules_versions VALUES (?,?,?,?,?)", (version, text, db.now(), who(body.author), body.note or parsed.note))
+        db.audit(c, None, who(body.author), "RULES_PUBLISHED", {"version": version, "note": body.note})
     return get_rules()
 
 
@@ -1108,7 +1236,7 @@ def apply_learned(body: ApplyLearned):
     note = f"Weights learned from {rep_['n']} customer decisions"
     put_rules(RulesBody(yaml=text, author=body.author, note=note))
     with db.tx() as c:
-        db.audit(c, None, body.author, "WEIGHTS_LEARNED", {"n": rep_["n"], "weights": rep_["suggested_weights"],
+        db.audit(c, None, who(body.author), "WEIGHTS_LEARNED", {"n": rep_["n"], "weights": rep_["suggested_weights"],
                                                            "evidence_share": rep_["evidence_share"]})
     return {"rules": get_rules(), "learning": learning.analyse(current_rules().scoring.weights.normalized())}
 

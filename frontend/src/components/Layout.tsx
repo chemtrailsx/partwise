@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { NavLink, Outlet, useNavigate } from "react-router-dom";
-import { ClipboardList, LayoutDashboard, Network, SlidersHorizontal, ScrollText, RotateCcw, Sparkles, Leaf, Smartphone, Camera, Store, FileText } from "lucide-react";
-import { api, type Meta } from "../api";
+import { Navigate, NavLink, Outlet, useNavigate } from "react-router-dom";
+import { ClipboardList, LayoutDashboard, Network, SlidersHorizontal, ScrollText, RotateCcw, Sparkles, Leaf, Smartphone, Camera, Store, FileText, LogOut, UserCircle2 } from "lucide-react";
+import { api, can, clearSession, currentToken, currentUser, setSession, type Me, type Meta } from "../api";
 
 const NAV = [
   { to: "/ros", label: "Advisor Console", icon: ClipboardList },
@@ -17,11 +17,26 @@ const NAV = [
 export default function Layout() {
   const [meta, setMeta] = useState<Meta | null>(null);
   const [resetting, setResetting] = useState(false);
+  const [demoUsers, setDemoUsers] = useState<{ username: string; name: string; role_label: string }[]>([]);
   const nav = useNavigate();
+  const me = currentUser();
 
   useEffect(() => {
     api.get<Meta>("/api/meta").then(setMeta).catch(() => setMeta(null));
+    api.get<{ enabled: boolean; users?: any[] }>("/api/auth/demo").then((d) => setDemoUsers(d.enabled ? d.users ?? [] : [])).catch(() => {});
   }, []);
+
+  if (!currentToken()) return <Navigate to="/login" replace />;
+
+  async function switchTo(username: string) {
+    const r = await api.post<{ token: string; user: Me }>("/api/auth/switch", { username });
+    setSession(r.token, r.user);
+    window.location.reload();
+  }
+  function signOut() {
+    clearSession();
+    nav("/login");
+  }
 
   async function reset() {
     if (!confirm("Reset the demo? All repair orders, choices and rule edits go back to the starting data.")) return;
@@ -64,9 +79,28 @@ export default function Layout() {
               <div>Rules v{meta.rules_version}</div>
             </div>
           )}
-          <button onClick={reset} disabled={resetting} className="btn-ghost w-full text-xs">
-            <RotateCcw size={14} /> {resetting ? "Resetting…" : "Reset demo data"}
-          </button>
+          {me && (
+            <div className="rounded-xl border border-mint-700/50 bg-mint-500/5 p-3 text-xs">
+              <div className="flex items-center gap-2">
+                <UserCircle2 size={16} className="text-mint-300" />
+                <div className="min-w-0 flex-1">
+                  <div className="truncate font-semibold text-slate-100">{me.name}</div>
+                  <div className="text-slate-400">{me.role_label}</div>
+                </div>
+                <button onClick={signOut} title="Sign out" className="text-slate-400 hover:text-white"><LogOut size={15} /></button>
+              </div>
+              {demoUsers.length > 0 && (
+                <select className="input mt-2 py-1 text-xs" value={me.username} onChange={(e) => switchTo(e.target.value)} title="Demo: switch role">
+                  {demoUsers.map((u) => <option key={u.username} value={u.username}>Switch to: {u.name} ({u.role_label})</option>)}
+                </select>
+              )}
+            </div>
+          )}
+          {can() && (
+            <button onClick={reset} disabled={resetting} className="btn-ghost w-full text-xs">
+              <RotateCcw size={14} /> {resetting ? "Resetting…" : "Reset demo data"}
+            </button>
+          )}
         </div>
       </aside>
       <div className="min-w-0 flex-1">

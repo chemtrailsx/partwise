@@ -26,6 +26,9 @@ export interface Option {
   recommended: boolean;
   list_price?: number;
   supplier_id?: string;
+  dealer_margin?: number;
+  dealer_margin_pct?: number;
+  cash_released?: number;
   supplier_kind?: "supplier" | "oem";
   photo?: string | null;
   ai_graded?: { ai_grade: string; confidence: number; summary: string; defects: string[] } | null;
@@ -48,6 +51,10 @@ export interface Payload {
   green_points: number;
   rules_version: number;
   blocked_alternatives: number;
+  recall?: { id: string; title: string; remedy: string } | null;
+  labour_hours?: number;
+  labour_inr?: number;
+  dealer?: { pick_margin: number; new_margin: number; margin_delta: number; cash_released: number };
   llm_facts: Record<string, unknown>;
 }
 
@@ -106,6 +113,7 @@ export interface RO {
   customer: { id: string; name: string; phone: string; green_points: number };
   rooftop: { id: string; name: string; short: string };
   lines: Line[];
+  billing?: { labour_rate_inr_per_hour: number; gst_parts_pct: number; gst_labour_pct: number };
   transfers: { id: number; part_id: string; from_rooftop: string; to_rooftop: string; status: string; fee: number }[];
   sms: { id: number; to_phone: string; body: string; link: string; status: string; created_at: string }[];
 }
@@ -144,12 +152,45 @@ export interface Meta {
 
 export class ApiError extends Error {}
 
+// ---- staff session (customer pages never need it)
+export interface Me { username: string; name: string; role: "advisor" | "technician" | "parts" | "admin"; role_label: string }
+const TOKEN_KEY = "pw_token";
+const USER_KEY = "pw_user";
+
+function store(): Storage | null {
+  try { return window.localStorage; } catch { return null; }
+}
+export function getToken(): string | null {
+  try { return store()?.getItem(TOKEN_KEY) ?? null; } catch { return null; }
+}
+export function getMe(): Me | null {
+  try { const u = store()?.getItem(USER_KEY); return u ? JSON.parse(u) : null; } catch { return null; }
+}
+export function setSession(token: string, user: Me) {
+  try { store()?.setItem(TOKEN_KEY, token); store()?.setItem(USER_KEY, JSON.stringify(user)); } catch { /* private mode */ }
+  memToken = token; memUser = user;
+}
+export function clearSession() {
+  try { store()?.removeItem(TOKEN_KEY); store()?.removeItem(USER_KEY); } catch { /* ignore */ }
+  memToken = null; memUser = null;
+}
+let memToken: string | null = null;
+let memUser: Me | null = null;
+export const currentToken = () => getToken() ?? memToken;
+export const currentUser = () => getMe() ?? memUser;
+/** True when the signed-in role may do this (admin may do everything). */
+export const can = (...roles: Me["role"][]) => { const u = currentUser(); return !!u && (u.role === "admin" || roles.includes(u.role)); };
+
 async function req<T>(method: string, url: string, body?: unknown): Promise<T> {
-  const r = await fetch(url, {
-    method,
-    headers: body ? { "Content-Type": "application/json" } : undefined,
-    body: body ? JSON.stringify(body) : undefined,
-  });
+  const headers: Record<string, string> = {};
+  if (body) headers["Content-Type"] = "application/json";
+  const t = currentToken();
+  if (t) headers["Authorization"] = `Bearer ${t}`;
+  const r = await fetch(url, { method, headers, body: body ? JSON.stringify(body) : undefined });
+  if (r.status === 401 && !url.startsWith("/api/auth/login") && !location.pathname.startsWith("/c/") && location.pathname !== "/book") {
+    clearSession();
+    location.href = "/login";
+  }
   if (!r.ok) {
     let msg = r.statusText;
     try {

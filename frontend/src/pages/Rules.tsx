@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { FlaskConical, Save, History, ArrowRight, CheckCircle2, Brain, Leaf } from "lucide-react";
-import { api, type ROSummary } from "../api";
+import { api, can, type ROSummary } from "../api";
 import { inr, Spinner } from "../ui";
 
 interface RulesResp { version: number; yaml: string; created_at: string; author: string; note: string; parsed: any; history: { version: number; created_at: string; author: string; note: string }[] }
@@ -96,7 +96,7 @@ export default function Rules() {
             <button className="btn-ghost text-xs" onClick={() => setW({ price: 0, wait: 1, co2: 0, warranty: 0, car_age_fit: 0 })}>Fastest</button>
             <button className="btn-ghost text-xs" onClick={() => setW({ price: 0.1, wait: 0.1, co2: 0.7, warranty: 0.05, car_age_fit: 0.05 })}>Greenest</button>
             <button className="btn-ghost text-xs" onClick={() => setW(r.parsed.scoring.weights)}>Current policy</button>
-            {changed && <button disabled={saving} className="btn-primary ml-auto text-xs" onClick={applyWeightsToYaml}><Save size={13} /> Publish these weights</button>}
+            {changed && can() && <button disabled={saving} className="btn-primary ml-auto text-xs" onClick={applyWeightsToYaml}><Save size={13} /> Publish these weights</button>}
           </div>
 
           <div className="mt-5 space-y-3">
@@ -138,7 +138,7 @@ export default function Rules() {
               className="h-[420px] w-full resize-y rounded-xl border border-ink-600 bg-ink-950 p-3 font-mono text-xs leading-relaxed text-slate-200 outline-none focus:border-mint-500" />
             <div className="mt-3 flex gap-2">
               <input className="input" placeholder="Change note (e.g. Allow 40 km transfers for pilot)" value={note} onChange={(e) => setNote(e.target.value)} />
-              <button onClick={() => publish()} disabled={saving || text === r.yaml} className="btn-primary shrink-0">{saving ? <Spinner /> : <Save size={15} />} Validate & publish</button>
+              <button onClick={() => publish()} disabled={saving || text === r.yaml || !can()} title={can() ? "" : "Only the dealer admin can publish"} className="btn-primary shrink-0">{saving ? <Spinner /> : <Save size={15} />} Validate & publish</button>
             </div>
             {msg && <div className={`mt-3 flex items-center gap-2 rounded-xl p-3 text-sm ${msg.ok ? "bg-mint-500/10 text-mint-200" : "bg-red-500/10 text-red-200"}`}>{msg.ok && <CheckCircle2 size={15} />}{msg.t}</div>}
           </div>
@@ -201,7 +201,7 @@ function LearningPanel({ onPreview, onPublished }: { onPreview: (w: Record<strin
         </div>
         <div className="flex gap-2">
           <button onClick={() => onPreview(L.suggested_weights!)} className="btn-ghost text-xs"><FlaskConical size={13} /> Try in What-if</button>
-          <button onClick={publish} disabled={busy || same} className="btn-primary text-xs">{busy ? <Spinner /> : <Save size={13} />} {same ? "Already applied" : "Publish learned weights"}</button>
+          <button onClick={publish} disabled={busy || same || !can()} title={can() ? "" : "Only the dealer admin can publish"} className="btn-primary text-xs">{busy ? <Spinner /> : <Save size={13} />} {same ? "Already applied" : "Publish learned weights"}</button>
         </div>
       </div>
 

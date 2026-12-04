@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Store, Star, Truck, Plus, Power, BadgeIndianRupee, Factory } from "lucide-react";
-import { api, type Part } from "../api";
+import { api, can, type Part } from "../api";
 import { inr, Spinner, KindBadge, Stat } from "../ui";
 
 interface Supplier {
@@ -71,7 +71,7 @@ export default function Marketplace() {
                     <div className="text-xs text-slate-400">{s.kind === "oem" ? "Carmaker exchange programme" : "Independent supplier"} · {s.city}</div>
                   </div>
                 </div>
-                <button onClick={() => toggle(s.id)} className="btn-ghost px-2.5 py-1 text-xs"><Power size={12} /> {s.active ? "Pause" : "Resume"}</button>
+                <button onClick={() => toggle(s.id)} disabled={!can()} title={can() ? "" : "Only the dealer admin can pause suppliers"} className="btn-ghost px-2.5 py-1 text-xs"><Power size={12} /> {s.active ? "Pause" : "Resume"}</button>
               </div>
               <div className="mt-3 flex flex-wrap gap-3 text-xs text-slate-300">
                 <span className={`flex items-center gap-1 ${below ? "text-red-300" : ""}`}><Star size={12} /> {s.rating.toFixed(1)}{below && ` (below ${m.rules.min_supplier_rating} minimum: not offered)`}</span>
@@ -132,7 +132,7 @@ export default function Marketplace() {
               <label className="col-span-2 text-xs text-slate-400">Quantity<input type="number" className="input mt-1" value={form.qty} onChange={(e) => setForm({ ...form, qty: +e.target.value })} /></label>
             </div>
             {part && <div className="mt-2 text-xs text-slate-500">{Math.round((1 - form.price / part.new_price) * 100)}% below new.</div>}
-            <button onClick={addListing} disabled={busy} className="btn-primary mt-3 w-full">{busy ? <Spinner /> : <Plus size={15} />} Publish listing</button>
+            <button onClick={addListing} disabled={busy || !can("parts")} className="btn-primary mt-3 w-full">{busy ? <Spinner /> : <Plus size={15} />} Publish listing</button>
             {msg && <div className={`mt-2 text-xs ${msg.ok ? "text-mint-300" : "text-red-300"}`}>{msg.t}</div>}
           </div>
           <div className="card p-5">

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Camera, Sparkles, ShieldAlert, AlertTriangle, CheckCircle2, X, PackagePlus, ImagePlus } from "lucide-react";
-import { api, type Meta, type Part } from "../api";
+import { api, can, type Meta, type Part } from "../api";
 import { inr, Spinner } from "../ui";
 
 interface Check { rule: string; level: "block" | "warn"; text: string }
@@ -163,7 +163,8 @@ export default function Grade() {
               onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }} />
           </div>
 
-          <button onClick={runGrade} disabled={busy || !photos.length || !meta?.vision} className="btn-primary w-full py-3 text-base">
+          {!can("parts") && <div className="rounded-xl bg-amber-500/10 p-2 text-xs text-amber-200">Sign in as the parts clerk to grade and stock parts.</div>}
+          <button onClick={runGrade} disabled={busy || !photos.length || !meta?.vision || !can("parts")} className="btn-primary w-full py-3 text-base">
             {busy && !g ? <Spinner /> : <Sparkles size={18} />} Grade with AI
           </button>
           {err && <div className="rounded-xl border border-red-500/40 bg-red-500/10 p-3 text-sm text-red-200">{err}</div>}

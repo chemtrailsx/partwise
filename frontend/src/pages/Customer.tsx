@@ -11,12 +11,13 @@ interface COpt {
   savings_inr: number; co2_saved_kg: number; wait_days_saved: number; green_points: number;
   photo?: string | null; ai_summary?: string | null;
 }
-interface CLine { line_id: number; part: string; decision: string; fixed: boolean; recommended_id: string; chosen_id: string | null; message: string; options: COpt[]; inspected?: boolean; inspected_by?: string | null }
+interface CLine { line_id: number; part: string; decision: string; fixed: boolean; recommended_id: string; chosen_id: string | null; message: string; options: COpt[]; inspected?: boolean; inspected_by?: string | null; labour_inr?: number; recall?: { id: string; title: string } | null; acknowledged?: boolean }
 interface CView {
   ro_id: string; status: string; dealer: string; vehicle: string; customer_first_name: string; green_points: number;
   reward_threshold: number; reward_name: string; lines: CLine[]; ledger: { points: number; co2_kg: number; note: string; created_at: string }[];
   complaint?: string; summary?: string | null; suspected?: string[]; rooftops?: number;
   lang?: Lang; preferred_lang?: Lang;
+  billing?: { gst_parts_pct: number; gst_labour_pct: number };
 }
 
 export default function Customer() {
@@ -26,7 +27,8 @@ export default function Customer() {
   const [pick, setPick] = useState<Record<number, string>>({});
   const [busy, setBusy] = useState(false);
   const [earned, setEarned] = useState<{ points: number; co2: number } | null>(null);
-  const [lang, setLang] = useState<Lang | null>(null);  // null = follow the customer's preferred language
+  const [lang, setLang] = useState<Lang | null>(null);
+  const [acks, setAcks] = useState<Record<number, boolean>>({});  // null = follow the customer's preferred language
   const [switching, setSwitching] = useState(false);
   const L: Lang = lang ?? v?.lang ?? "en";
   const T = (k: string, vars?: Record<string, string | number>) => t(L, k, vars);
@@ -66,7 +68,8 @@ export default function Customer() {
   async function confirm() {
     setBusy(true);
     try {
-      const r = await api.post<{ points_awarded: number; co2_saved_kg: number; view: CView }>(`/api/customer/${token}/choose`, { choices: pick });
+      const acknowledged = Object.entries(acks).filter(([, v]) => v).map(([k]) => Number(k));
+      const r = await api.post<{ points_awarded: number; co2_saved_kg: number; view: CView }>(`/api/customer/${token}/choose`, { choices: pick, acknowledged });
       setEarned({ points: r.points_awarded, co2: r.co2_saved_kg });
       await load(L);
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -113,6 +116,12 @@ export default function Customer() {
 
   const done = v.status === "customer_approved";
   const total = v.lines.reduce((s, l) => s + (l.options.find((o) => o.id === pick[l.line_id])?.price ?? 0), 0);
+  const labour = v.lines.reduce((s, l) => s + (l.labour_inr ?? 0), 0);
+  const gstP = v.billing?.gst_parts_pct ?? 18, gstL = v.billing?.gst_labour_pct ?? 18;
+  const gst = Math.round(total * gstP / 100 + labour * gstL / 100);
+  const grand = total + labour + gst;
+  const needAck = v.lines.filter((l) => !l.fixed && ["recycled", "remanufactured"].includes(l.options.find((o) => o.id === pick[l.line_id])?.kind ?? ""));
+  const missingAck = needAck.some((l) => !acks[l.line_id]);
   const pendingPts = v.lines.reduce((s, l) => s + (l.options.find((o) => o.id === pick[l.line_id])?.green_points ?? 0), 0);
   const pts = v.green_points;
   const toward = pts % v.reward_threshold;
@@ -150,7 +159,7 @@ export default function Customer() {
                 <div className="flex items-center justify-between">
                   <div className="text-lg font-bold text-slate-900">{partName(L, l.part)}</div>
                   {l.decision === "WARRANTY"
-                    ? <span className="chip bg-violet-100 text-violet-700"><ShieldCheck size={12} /> {T("covered")}</span>
+                    ? <span className="chip bg-violet-100 text-violet-700"><ShieldCheck size={12} /> {l.recall ? T("recall") : T("covered")}</span>
                     : <span className="chip bg-sky-100 text-sky-700"><ShieldAlert size={12} /> {T("safety")}</span>}
                 </div>
                 <div className="mt-1 text-sm text-slate-600">{l.message}</div>
@@ -188,6 +197,17 @@ export default function Customer() {
                     );
                   })}
                 </div>
+                {(() => {
+                  const o = l.options.find((x) => x.id === pick[l.line_id]);
+                  if (!o || done || !["recycled", "remanufactured"].includes(o.kind)) return null;
+                  return (
+                    <label className="mt-3 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-slate-700">
+                      <input type="checkbox" className="mt-0.5 h-4 w-4 accent-[#17784f]" checked={!!acks[l.line_id]}
+                        onChange={(e) => setAcks({ ...acks, [l.line_id]: e.target.checked })} />
+                      <span>{T("ack", { kind: T(o.kind).toLowerCase(), grade: o.grade ? ` (${T("grade", { g: o.grade })})` : "", n: o.warranty_months })}</span>
+                    </label>
+                  );
+                })()}
                 <div className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50/60 p-3 text-sm text-slate-700">
                   <span className="inline-flex items-center gap-1 font-bold text-[#17784f]"><Sparkles size={13} /> {T("why")}</span> {l.message}
                 </div>
@@ -198,11 +218,14 @@ export default function Customer() {
 
         {!done && (
           <div className="sticky bottom-3 rounded-2xl bg-white p-3 shadow-lg ring-1 ring-slate-200">
-            <div className="mb-2 flex items-center justify-between text-sm">
-              <span className="text-slate-500">{T("total")}</span>
-              <span className="text-lg font-bold text-slate-900">{inr(total)}</span>
+            <div className="mb-2 space-y-0.5 text-sm">
+              <div className="flex justify-between text-slate-500"><span>{T("parts")}</span><span>{inr(total)}</span></div>
+              <div className="flex justify-between text-slate-500"><span>{T("labour")}</span><span>{inr(labour)}</span></div>
+              <div className="flex justify-between text-slate-500"><span>{T("gst", { p: gstP })}</span><span>{inr(gst)}</span></div>
+              <div className="flex justify-between border-t border-slate-200 pt-1"><span className="font-semibold text-slate-700">{T("grand_total")}</span><span className="text-lg font-bold text-slate-900">{inr(grand)}</span></div>
             </div>
-            <button onClick={confirm} disabled={busy} className="w-full rounded-xl bg-[#17784f] py-3 text-base font-bold text-white disabled:opacity-60">
+            {missingAck && <div className="mb-2 text-xs text-amber-700">{T("ack_needed")}</div>}
+            <button onClick={confirm} disabled={busy || missingAck} className="w-full rounded-xl bg-[#17784f] py-3 text-base font-bold text-white disabled:opacity-60">
               {busy ? T("confirming") : `${T("confirm")}${pendingPts ? ` · +${pendingPts}` : ""}`}
             </button>
           </div>

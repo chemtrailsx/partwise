@@ -203,7 +203,14 @@ def analyze_line(part: dict, vehicle: dict, home: dict, rooftops: list[dict], ru
 
     # ---- 1. Rules engine -------------------------------------------------
     decision = None
-    if is_safety:
+    recall = db.row(
+        "SELECT * FROM recalls WHERE part_id=? AND ? LIKE '%' || make_model || '%' AND ? BETWEEN year_from AND year_to",
+        (part["id"], vehicle.get("make_model", ""), vehicle.get("year", 0)))
+    if recall:
+        hits.append({"rule": "RECALL-01", "outcome": "recall",
+                     "text": f"Open recall {recall['id']} for this vehicle: {recall['title']}. {recall['remedy']}, ₹0"})
+        decision = "WARRANTY"
+    elif is_safety:
         hits.append({"rule": "SAFETY-01", "outcome": "new_only",
                      "text": f"'{part['category']}' is a safety-critical category: only a new part is allowed"})
         decision = "NEW_ONLY"
@@ -222,6 +229,7 @@ def analyze_line(part: dict, vehicle: dict, home: dict, rooftops: list[dict], ru
     # ---- 2. Eligibility of recycled / remanufactured stock --------------
     for o in used:
         o["exclusions"] = ["safety-critical part: recycled not permitted"] if is_safety else (
+            ["open recall: OEM replaces this part free"] if recall else
             ["covered by warranty: OEM-approved part used"] if decision == "WARRANTY" else
             check_eligibility(o, best_new, vctx, rules))
         o["eligible"] = not o["exclusions"]
@@ -256,6 +264,24 @@ def analyze_line(part: dict, vehicle: dict, home: dict, rooftops: list[dict], ru
         o.setdefault("score", None)
         o["kind"] = "warranty" if o.get("warranty_claim") else o["condition"]
 
+    # Dealer economics: margin kept on each option, and cash released from idle (12+ month) stock.
+    dm = rules.dealer
+    for o in options:
+        if o.get("warranty_claim"):
+            pct = 0.0
+        elif o["condition"] == "new":
+            pct = dm.new_part_margin
+        elif o.get("supplier_kind") == "oem":
+            pct = dm.oem_exchange_margin
+        elif o.get("supplier_kind") == "supplier":
+            pct = dm.supplier_margin
+        else:
+            pct = dm.store_used_margin
+        o["dealer_margin"] = int(round(o["price"] * pct))
+        o["dealer_margin_pct"] = pct
+        o["cash_released"] = o["price"] if o.get("inventory_id") and o.get("days_in_stock", 0) > 365 else 0
+    labour = 0 if decision == "WARRANTY" else int(round(float(part.get("labor_hours") or 0) * rules.billing.labour_rate_inr_per_hour))
+
     savings = (best_new["price"] - pick["price"]) if pick is not best_new else 0
     co2_saved = round(best_new["co2_kg"] - pick["co2_kg"], 1) if pick is not best_new else 0.0
     wait_saved = best_new["wait_days"] - pick["wait_days"] if pick is not best_new else 0
@@ -276,6 +302,11 @@ def analyze_line(part: dict, vehicle: dict, home: dict, rooftops: list[dict], ru
         "green_points": pts,
         "rules_version": rules.version,
         "blocked_alternatives": sum(1 for o in used if not o["eligible"]),
+        "recall": {k: recall[k] for k in ("id", "title", "remedy")} if recall else None,
+        "labour_hours": float(part.get("labor_hours") or 0),
+        "labour_inr": labour,
+        "dealer": {"pick_margin": pick["dealer_margin"], "new_margin": best_new["dealer_margin"],
+                   "margin_delta": pick["dealer_margin"] - best_new["dealer_margin"], "cash_released": pick["cash_released"]},
     }
 
 

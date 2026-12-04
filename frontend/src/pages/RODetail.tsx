@@ -4,7 +4,7 @@ import {
   ArrowLeft, Zap, Search, Scale, Calculator, Sparkles, CheckCircle2, Send, MessageSquare, ChevronDown,
   Truck, Leaf, Clock, IndianRupee, ShieldCheck, Lock, Eye, ExternalLink, RefreshCw, Trash2, Plus, Smartphone, Mic, Wrench,
 } from "lucide-react";
-import { api, type Line, type Option, type Part, type RO } from "../api";
+import { api, can, type Line, type Option, type Part, type RO } from "../api";
 import { AiBadge, DecisionChip, KindBadge, StatusPill, inr, ready, Spinner, kindLabel } from "../ui";
 
 const STEPS = [
@@ -95,7 +95,7 @@ export default function RODetail() {
 
   const totals = useMemo(() => {
     if (!ro) return null;
-    let pay = 0, newCost = 0, co2 = 0, pts = 0;
+    let pay = 0, newCost = 0, co2 = 0, pts = 0, labour = 0, margin = 0, newMargin = 0, cash = 0;
     for (const l of ro.lines) {
       const p = l.recommendation?.payload;
       if (!p) continue;
@@ -104,13 +104,19 @@ export default function RODetail() {
       if (!o) continue;
       pay += o.price;
       newCost += n.price;
+      labour += p.labour_inr ?? 0;
+      margin += o.dealer_margin ?? 0;
+      newMargin += n.dealer_margin ?? 0;
+      cash += o.cash_released ?? 0;
       if (o.id !== n.id) {
         const c = n.co2_kg - o.co2_kg;
         co2 += c;
         pts += c > 0 ? Math.round((c * 10) / 10) * 10 : 0;
       }
     }
-    return { pay, saved: newCost - pay, co2, pts };
+    const b = ro.billing ?? { gst_parts_pct: 18, gst_labour_pct: 18, labour_rate_inr_per_hour: 950 };
+    const gst = Math.round(pay * b.gst_parts_pct / 100 + labour * b.gst_labour_pct / 100);
+    return { pay, saved: newCost - pay, co2, pts, labour, gst, total: pay + labour + gst, margin, newMargin, cash, b };
   }, [ro, sel]);
 
   if (err && !ro) return <div className="text-red-300">{err}</div>;
@@ -160,7 +166,7 @@ export default function RODetail() {
 
       {ro.diagnosis && <DiagnosisCard ro={ro} />}
 
-      {!locked && <LineEditor ro={ro} onChange={setRo} />}
+      {!locked && can("advisor") && <LineEditor ro={ro} onChange={setRo} />}
 
       {/* Pipeline */}
       {(!analysed || running) && (
@@ -170,7 +176,7 @@ export default function RODetail() {
               <div className="font-bold">Run PartWise on this repair order</div>
               <div className="text-sm text-slate-400">Searches new, remanufactured and recycled stock across every rooftop, applies the dealer's rules, scores and explains.</div>
             </div>
-            <button onClick={run} disabled={running || ro.lines.length === 0} className={`btn-primary px-6 py-3 text-base ${running || !ro.lines.length ? "" : "pulse-ring"}`}>
+            <button onClick={run} disabled={running || ro.lines.length === 0 || !can("advisor")} title={can("advisor") ? "" : "Sign in as a service advisor to run PartWise"} className={`btn-primary px-6 py-3 text-base ${running || !ro.lines.length ? "" : "pulse-ring"}`}>
               {running ? <Spinner /> : <Zap size={18} />} {running ? "Analysing…" : "Run PartWise"}
             </button>
           </div>
@@ -204,7 +210,7 @@ export default function RODetail() {
                 onReason={(t) => setReasons({ ...reasons, [l.id]: t })} />
             ))}
             {!locked && (
-              <button onClick={run} className="btn-ghost text-xs"><RefreshCw size={13} /> Re-run with current stock & rules</button>
+              <button onClick={run} disabled={!can("advisor")} className="btn-ghost text-xs"><RefreshCw size={13} /> Re-run with current stock & rules</button>
             )}
           </div>
 
@@ -212,14 +218,29 @@ export default function RODetail() {
           <div className="space-y-4 xl:sticky xl:top-6 xl:self-start">
             {totals && (
               <div className="card p-5">
-                <div className="label">Estimate summary (parts)</div>
-                <div className="mt-3 space-y-2 text-sm">
-                  <Row k="Customer pays" v={inr(totals.pay)} big />
+                <div className="label">Estimate for the customer</div>
+                <div className="mt-3 space-y-1.5 text-sm">
+                  <Row k="Parts" v={inr(totals.pay)} />
+                  <Row k={`Labour (₹${totals.b.labour_rate_inr_per_hour}/hr)`} v={inr(totals.labour)} />
+                  <Row k={`GST (${totals.b.gst_parts_pct}%)`} v={inr(totals.gst)} />
+                  <div className="border-t border-ink-700 pt-1.5"><Row k="Customer pays" v={inr(totals.total)} big /></div>
                   <Row k="Saved vs all-new" v={inr(totals.saved)} accent />
                   <Row k="CO₂ avoided" v={`≈${totals.co2.toFixed(1)} kg`} accent />
                   <Row k="Green Points to earn" v={`+${totals.pts}`} accent />
                 </div>
-                {ro.status === "recommended" && (
+                <div className="mt-4 rounded-xl border border-ink-700 p-3">
+                  <div className="label mb-1.5">For the dealer</div>
+                  <div className="space-y-1 text-sm">
+                    <Row k="Parts margin (this mix)" v={inr(totals.margin)} />
+                    <Row k="If all parts were new" v={inr(totals.newMargin)} />
+                    <Row k="Idle stock turned into cash" v={inr(totals.cash)} accent />
+                  </div>
+                  <div className="mt-1.5 text-[11px] text-slate-500">
+                    {totals.margin >= totals.newMargin ? "Same or better margin than selling all-new, " : `₹${(totals.newMargin - totals.margin).toLocaleString("en-IN")} less margin, `}
+                    plus cash back from parts that weren't selling. Margins are set in rules.yaml.
+                  </div>
+                </div>
+                {ro.status === "recommended" && can("advisor") && (
                   <>
                     <button onClick={approve} disabled={approving || missingReason || techPending > 0} className="btn-primary mt-5 w-full py-3 text-base">
                       {approving ? <Spinner /> : <CheckCircle2 size={18} />} Approve & send to customer
@@ -419,6 +440,11 @@ function LineCard({ line, roId, onRo, selected, locked, onSelect, reason, onReas
           </div>
         </div>
 
+        {p.recall && (
+          <div className="mt-3 rounded-xl border border-violet-400/50 bg-violet-500/10 p-3 text-sm text-violet-100">
+            <b>Open recall {p.recall.id}:</b> {p.recall.title}. {p.recall.remedy}.
+          </div>
+        )}
         <div className="mt-3 rounded-xl bg-ink-850 p-3">
           <div className="mb-1 flex items-center gap-2"><AiBadge mode={rec.llm_mode} /><span className="text-xs text-slate-500">Rules v{rec.rules_version}</span></div>
           <p className="text-sm leading-relaxed text-slate-200">{rec.explanation.advisor_reason}</p>
@@ -521,6 +547,7 @@ function OptionRow({ o, selected, disabled, onSelect }: { o: Option; selected: b
         <span>{ready(o.wait_days)}</span>
         <span>{o.co2_kg.toFixed(1)} kg CO₂</span>
         <span>{o.warranty_months}-mo warranty</span>
+        {o.dealer_margin !== undefined && o.kind !== "warranty" && <span className="text-slate-300">dealer margin {inr(o.dealer_margin)}</span>}
         {o.days_in_stock > 365 && <span className="text-amber-300">idle {Math.round(o.days_in_stock / 30)} months</span>}
         <span className="text-slate-500">{o.source}</span>
       </div>
@@ -552,6 +579,7 @@ function TechSummary({ ro, onRo }: { ro: RO; onRo: (r: RO) => void }) {
   const done = ro.lines.filter((l) => l.tech_status === "confirmed").length;
   const all = ro.lines.length;
   if (!all) return null;
+  const isTech = can("technician");
   async function confirmAll() {
     setBusy(true);
     try { onRo(await api.post<RO>(`/api/ros/${ro.id}/inspect-all`, { status: "confirmed", technician: "Ravi (Technician)" })); } finally { setBusy(false); }
@@ -565,7 +593,8 @@ function TechSummary({ ro, onRo }: { ro: RO; onRo: (r: RO) => void }) {
           <div className="text-xs text-slate-400">The technician confirms each fault on the car, and checks fitment and condition for used parts, before the estimate goes out.</div>
         </div>
       </div>
-      {done < all && <button onClick={confirmAll} disabled={busy} className="btn-ghost text-xs">{busy ? <Spinner /> : <CheckCircle2 size={14} />} Confirm all (all checks passed)</button>}
+      {done < all && !isTech && <span className="text-xs text-slate-500">Sign in as the technician to confirm.</span>}
+      {done < all && isTech && <button onClick={confirmAll} disabled={busy} className="btn-ghost text-xs">{busy ? <Spinner /> : <CheckCircle2 size={14} />} Confirm all (all checks passed)</button>}
     </div>
   );
 }
@@ -587,6 +616,9 @@ function TechBlock({ line, roId, onRo, locked, greenPick }: { line: Line; roId: 
     );
   }
   if (locked) return null;
+  if (!can("technician")) {
+    return <div className="border-t border-amber-500/30 bg-amber-500/5 px-5 py-2 text-xs text-amber-200"><Wrench size={12} className="mr-1 inline" /> Waiting for the technician to inspect this line.</div>;
+  }
 
   async function send(status: "confirmed" | "not_needed") {
     if (status === "not_needed" && !confirm(`Remove ${line.part_name}? The technician found it isn't needed.`)) return;

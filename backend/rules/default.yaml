@@ -48,6 +48,18 @@ marketplace:
 workflow:
   require_technician_check: true   # a technician confirms each line before the estimate is sent
 
+dealer:
+  # Gross margin kept on the part price (assumptions; set from the dealer's real cost data)
+  new_part_margin: 0.22
+  store_used_margin: 0.45     # salvage / exchange stock is bought cheaply
+  supplier_margin: 0.18
+  oem_exchange_margin: 0.25
+
+billing:
+  labour_rate_inr_per_hour: 950
+  gst_parts_pct: 18           # auto parts after the 2025 GST rationalisation
+  gst_labour_pct: 18
+
 green_points:
   per_kg_co2: 10
   reward_threshold: 500

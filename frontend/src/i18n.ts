@@ -46,6 +46,10 @@ const en: Dict = {
   inspected: "Inspected by technician",
   loading: "Loading your estimate…",
   language: "Language",
+  parts: "Parts", labour: "Labour", gst: "GST ({p}%)", grand_total: "Total to pay",
+  recall: "Recall · free",
+  ack: "I understand this is a tested {kind} part{grade} with a {n}-month written warranty.",
+  ack_needed: "Please tick the box for each used part to continue.",
 };
 
 const hi: Dict = {
@@ -89,6 +93,10 @@ const hi: Dict = {
   inspected: "टेक्नीशियन ने जाँच की",
   loading: "आपका अनुमान लोड हो रहा है…",
   language: "भाषा",
+  parts: "पार्ट्स", labour: "मज़दूरी", gst: "GST ({p}%)", grand_total: "कुल भुगतान",
+  recall: "रिकॉल · मुफ़्त",
+  ack: "मैं समझता/समझती हूँ कि यह जाँचा हुआ {kind} पार्ट है{grade}, जिसके साथ {n} महीने की लिखित वारंटी है।",
+  ack_needed: "आगे बढ़ने के लिए हर इस्तेमाल किए गए पार्ट का बॉक्स टिक करें।",
 };
 
 const kn: Dict = {
@@ -132,6 +140,10 @@ const kn: Dict = {
   inspected: "ತಂತ್ರಜ್ಞರು ಪರಿಶೀಲಿಸಿದ್ದಾರೆ",
   loading: "ನಿಮ್ಮ ಅಂದಾಜು ಲೋಡ್ ಆಗುತ್ತಿದೆ…",
   language: "ಭಾಷೆ",
+  parts: "ಭಾಗಗಳು", labour: "ಕೂಲಿ", gst: "GST ({p}%)", grand_total: "ಒಟ್ಟು ಪಾವತಿ",
+  recall: "ರಿಕಾಲ್ · ಉಚಿತ",
+  ack: "ಇದು ಪರೀಕ್ಷಿಸಿದ {kind} ಭಾಗ{grade}, {n} ತಿಂಗಳ ಲಿಖಿತ ವಾರಂಟಿಯೊಂದಿಗೆ ಎಂದು ನನಗೆ ಅರ್ಥವಾಗಿದೆ.",
+  ack_needed: "ಮುಂದುವರಿಯಲು ಪ್ರತಿಯೊಂದು ಬಳಸಿದ ಭಾಗದ ಬಾಕ್ಸ್ ಟಿಕ್ ಮಾಡಿ.",
 };
 
 const PARTS: Record<string, { hi: string; kn: string }> = {

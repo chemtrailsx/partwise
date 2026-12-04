@@ -15,6 +15,7 @@ import Book from "./pages/Book";
 import Grade from "./pages/Grade";
 import Marketplace from "./pages/Marketplace";
 import Report from "./pages/Report";
+import Login from "./pages/Login";
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
@@ -22,6 +23,7 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
       <Routes>
         <Route path="/c/:token" element={<Customer />} />
         <Route path="/book" element={<Book />} />
+        <Route path="/login" element={<Login />} />
         <Route element={<Layout />}>
           <Route path="/" element={<Navigate to="/ros" replace />} />
           <Route path="/ros" element={<ROList />} />

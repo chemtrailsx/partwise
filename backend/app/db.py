@@ -90,6 +90,13 @@ CREATE TABLE IF NOT EXISTS supplier_orders (
   id INTEGER PRIMARY KEY AUTOINCREMENT, ro_id TEXT, line_id INTEGER, listing_id INTEGER, supplier_id TEXT,
   part_id TEXT, price INTEGER, status TEXT, created_at TEXT
 );
+CREATE TABLE IF NOT EXISTS users (
+  username TEXT PRIMARY KEY, name TEXT, role TEXT, salt TEXT, pw_hash TEXT
+);
+CREATE TABLE IF NOT EXISTS app_settings (key TEXT PRIMARY KEY, value TEXT);
+CREATE TABLE IF NOT EXISTS recalls (
+  id TEXT PRIMARY KEY, make_model TEXT, year_from INTEGER, year_to INTEGER, part_id TEXT, title TEXT, remedy TEXT
+);
 CREATE TABLE IF NOT EXISTS part_photos (
   inventory_id INTEGER PRIMARY KEY, mime TEXT, data BLOB, grading TEXT, created_at TEXT
 );
@@ -130,11 +137,11 @@ def conn(restore: bool = True) -> sqlite3.Connection:
             if col not in cols:
                 _conn.execute(f"ALTER TABLE repair_orders ADD COLUMN {col} {typ}")
         lcols = {r[1] for r in _conn.execute("PRAGMA table_info(ro_lines)")}
-        for col in ("tech_status", "tech_note", "tech_checks", "tech_by", "tech_at"):
+        for col in ("tech_status", "tech_note", "tech_checks", "tech_by", "tech_at", "customer_ack"):
             if col not in lcols:
                 _conn.execute(f"ALTER TABLE ro_lines ADD COLUMN {col} TEXT")
         ocols = {r[1] for r in _conn.execute("PRAGMA table_info(outcomes)")}
-        for col, typ in (("features", "TEXT"), ("accepted", "INTEGER"), ("make", "TEXT"), ("source_kind", "TEXT")):
+        for col, typ in (("features", "TEXT"), ("accepted", "INTEGER"), ("make", "TEXT"), ("source_kind", "TEXT"), ("dealer_margin", "INTEGER")):
             if col not in ocols:
                 _conn.execute(f"ALTER TABLE outcomes ADD COLUMN {col} {typ}")
         _conn.commit()

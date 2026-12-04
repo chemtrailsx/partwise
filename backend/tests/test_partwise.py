@@ -1,0 +1,178 @@
+"""PartWise behaviour tests: safety, warranty, recall, eligibility, scoring, money, roles and the full flow."""
+from app import explainer, translate
+
+
+def analyze(client, staff, ro_id):
+    r = client.post(f"/api/ros/{ro_id}/analyze", headers=staff["sneha"])
+    assert r.status_code == 200, r.text
+    return {l["part_name"]: l for l in r.json()["lines"]}
+
+
+def payload(line):
+    return line["recommendation"]["payload"]
+
+
+def pick(line):
+    p = payload(line)
+    return next(o for o in p["options"] if o["id"] == p["recommended_id"])
+
+
+# ---------------------------------------------------------------- rules engine
+def test_safety_parts_are_always_new(client, staff):
+    lines = analyze(client, staff, "RO-24817")
+    brake = payload(lines["Brake pads (front set)"])
+    assert brake["decision"] == "NEW_ONLY"
+    assert pick(lines["Brake pads (front set)"])["condition"] == "new"
+    # a recycled brake set exists in the network but must be blocked
+    assert any(o["condition"] == "recycled" and not o["eligible"] for o in brake["options"])
+
+
+def test_extended_warranty_gives_free_part(client, staff):
+    ac = analyze(client, staff, "RO-24817")["AC compressor"]
+    assert payload(ac)["decision"] == "WARRANTY"
+    assert pick(ac)["price"] == 0
+    assert payload(ac)["labour_inr"] == 0
+
+
+def test_factory_warranty_on_young_car(client, staff):
+    lines = analyze(client, staff, "RO-24819")
+    assert payload(lines["Infotainment head unit"])["decision"] == "WARRANTY"
+    # body parts are excluded from factory warranty, and a car under 2 years gets new parts
+    mirror = payload(lines["Side mirror assembly"])
+    assert mirror["decision"] == "NEW_RECOMMENDED"
+    assert all("under 2 years" in " ".join(o["exclusions"]) for o in mirror["options"] if o["condition"] != "new")
+
+
+def test_open_recall_overrides_everything(client, staff):
+    starter = analyze(client, staff, "RO-24818")["Starter motor"]
+    p = payload(starter)
+    assert p["decision"] == "WARRANTY" and p["recall"]["id"] == "RC-2025-014"
+    assert pick(starter)["price"] == 0
+    assert "recall" in starter["recommendation"]["explanation"]["customer_message"].lower()
+
+
+def test_hero_alternator_matches_the_deck(client, staff):
+    alt = analyze(client, staff, "RO-24817")["Alternator"]
+    p = payload(alt)
+    assert p["decision"] == "RECYCLED_RECOMMENDED"
+    assert pick(alt)["rooftop"] == "Indiranagar" and pick(alt)["price"] == 4500
+    assert p["savings_inr"] == 3500 and p["green_points"] == 120
+    excluded = {o["rooftop"]: " ".join(o["exclusions"]) for o in p["options"] if not o["eligible"]}
+    assert "grade C" in excluded["Electronic City"]
+    assert "transfer limit" in excluded["Hoskote"]
+
+
+def test_low_rated_supplier_is_not_offered(client, staff):
+    radiator = analyze(client, staff, "RO-24820")["Radiator"]
+    assert not any(o.get("supplier_id") == "SUP-QKP" for o in payload(radiator)["options"])
+
+
+def test_marketplace_fills_a_gap(client, staff):
+    pump = analyze(client, staff, "RO-24820")["Water pump"]
+    assert pick(pump).get("supplier_id") == "SUP-RGN"
+
+
+def test_recommended_used_part_is_always_cheaper_and_greener(client, staff):
+    for ro in ("RO-24817", "RO-24818", "RO-24820", "RO-24821", "RO-24822"):
+        for line in analyze(client, staff, ro).values():
+            p = payload(line)
+            if p["decision"] == "RECYCLED_RECOMMENDED":
+                new = next(o for o in p["options"] if o["id"] == p["best_new_id"])
+                assert pick(line)["price"] < new["price"]
+                assert pick(line)["co2_kg"] < new["co2_kg"]
+
+
+# ---------------------------------------------------------------- money
+def test_labour_and_dealer_margin(client, staff):
+    lines = analyze(client, staff, "RO-24818")
+    head = payload(lines["Headlamp assembly"])
+    assert head["labour_inr"] == round(0.8 * 950)
+    assert head["dealer"]["pick_margin"] == round(4700 * 0.45)
+    assert head["dealer"]["cash_released"] == 4700  # 610 days in stock
+
+
+# ---------------------------------------------------------------- AI guards
+def test_grounding_guard_rejects_invented_prices():
+    facts = {"savings_vs_new": "₹3,500", "recommended": {"customer_price": "₹4,500"}}
+    ok = {"advisor_reason": "Saves ₹3,500, costs ₹4,500,", "customer_message": "Cheaper.", "key_factors": []}
+    bad = {"advisor_reason": "Saves ₹9,999", "customer_message": "", "key_factors": []}
+    assert explainer._grounded(ok, facts)
+    assert not explainer._grounded(bad, facts)
+
+
+def test_translation_guard_requires_same_numbers():
+    assert translate._numbers("costs ₹4,500 and saves ₹3,500") == translate._numbers("₹4,500 खर्च, ₹3,500 बचत")
+    assert translate._numbers("₹4,500") != translate._numbers("₹4,000")
+
+
+# ---------------------------------------------------------------- access control
+def test_staff_pages_need_sign_in(client):
+    assert client.get("/api/ros").status_code == 401
+    assert client.get("/api/ros", headers={"Authorization": "Bearer forged.token"}).status_code == 401
+    assert client.get("/api/meta").status_code == 200  # public
+
+
+def test_roles_are_enforced(client, staff):
+    assert client.post("/api/ros/RO-24817/analyze", headers=staff["ravi"]).status_code == 403
+    assert client.post("/api/admin/reset", headers=staff["sneha"]).status_code == 403
+    assert client.post("/api/ros/RO-24817/inspect-all", headers=staff["sneha"], json={"status": "confirmed"}).status_code == 403
+    assert client.post("/api/ros/RO-24817/analyze", headers=staff["admin"]).status_code == 200
+
+
+def test_wrong_password_rejected(client):
+    assert client.post("/api/auth/login", json={"username": "admin", "password": "nope"}).status_code == 401
+
+
+# ---------------------------------------------------------------- full journey
+def test_full_customer_journey(client, staff):
+    # customer books in their own words
+    r = client.post("/api/intake", json={
+        "vehicle": {"customer_name": "Test Customer", "phone": "+91 90000 11111", "make_model": "Maruti Swift", "year": 2015, "km": 120000},
+        "complaint": "The headlight is cracked and the car won't start, clicking sound"})
+    assert r.status_code == 200
+    ro_id, token = r.json()["ro_id"], r.json()["token"]
+    assert {p["name"] for p in r.json()["diagnosis"]["parts"]} >= {"Headlamp assembly", "Starter motor"}
+    assert client.get(f"/api/customer/{token}").json()["status"] == "reviewing"
+
+    lines = client.post(f"/api/ros/{ro_id}/analyze", headers=staff["sneha"]).json()["lines"]
+    approvals = {"approvals": [{"line_id": l["id"], "option_id": l["recommendation"]["payload"]["recommended_id"]} for l in lines]}
+    # the technician must confirm first
+    assert client.post(f"/api/ros/{ro_id}/approve", headers=staff["sneha"], json=approvals).status_code == 422
+    client.post(f"/api/ros/{ro_id}/inspect-all", headers=staff["ravi"], json={"status": "confirmed"})
+    assert client.post(f"/api/ros/{ro_id}/approve", headers=staff["sneha"], json=approvals).json()["status"] == "awaiting_customer"
+
+    view = client.get(f"/api/customer/{token}").json()
+    assert all(l["inspected"] for l in view["lines"])
+    used = [l["line_id"] for l in view["lines"] if not l["fixed"]]
+    # used parts need the customer's acknowledgement
+    assert client.post(f"/api/customer/{token}/choose", json={"choices": {}}).status_code == 422
+    done = client.post(f"/api/customer/{token}/choose", json={"choices": {}, "acknowledged": used}).json()
+    assert done["points_awarded"] > 0
+    assert client.post(f"/api/customer/{token}/choose", json={"choices": {}, "acknowledged": used}).status_code == 409
+
+    events = {e["event"] for e in client.get(f"/api/audit?ro_id={ro_id}", headers=staff["admin"]).json()}
+    assert {"ONLINE_BOOKING", "TECH_CONFIRMED", "ADVISOR_APPROVED", "CUSTOMER_ACKNOWLEDGED", "CUSTOMER_CHOSE"} <= events
+
+
+def test_idle_matches_skip_warranty_jobs(client, staff):
+    m = client.get("/api/idle-matches", headers=staff["sneha"]).json()["matches"]
+    assert not any(x["ro_id"] == "RO-24817" and x["part"] == "AC compressor" for x in m)
+    assert any(x["part"] == "Manual gearbox" for x in m)
+
+
+def test_learning_and_report_are_ready(client, staff):
+    L = client.get("/api/learning", headers=staff["admin"]).json()
+    assert L["ready"] and L["accuracy"] > L["baseline_accuracy"]
+    assert L["suggested_weights"]["co2"] >= L["current_weights"]["co2"] - 1e-6  # CO2 floor
+    rep = client.get("/api/report?days=90", headers=staff["admin"]).json()
+    assert rep["totals"]["co2_avoided_kg"] > 0 and rep["totals"]["parts_reused"] > 0
+
+
+def test_safety_parts_cannot_be_stocked_or_listed(client, staff):
+    img = "data:image/png;base64,iVBORw0KGgo="
+    r = client.post("/api/inventory", headers=staff["asha"], json={"rooftop_id": "KOR", "part_id": "BRK-DSC-F", "condition": "recycled",
+                                                                 "grade": "A", "price": 1000, "warranty_months": 6, "photo": img, "grading": {}})
+    assert r.status_code == 422
+    r = client.post("/api/marketplace/listings", headers=staff["asha"], json={"supplier_id": "SUP-RGN", "part_id": "BRK-PAD-F", "condition": "recycled",
+                                                                           "grade": "A", "price": 900, "warranty_months": 6, "qty": 1})
+    assert r.status_code == 422
