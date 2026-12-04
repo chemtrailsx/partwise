@@ -1,6 +1,6 @@
 # PartWise demo script (about 5 minutes)
 
-Before you start, click **Reset demo data** in the sidebar. Use a wide browser window so the live phone preview sits next to the console.
+Before you start, sign in as **Dealer Admin** (any demo account; password `partwise`) and click **Reset demo data**. Then use the sidebar role switcher: **Sneha (advisor)** runs and approves, **Ravi (technician)** confirms lines. Showing the switch is itself a point: each role can only do its own job. Use a wide browser window so the live phone preview sits next to the console.
 
 ## 1. The problem (20s): Advisor Console
 "This is a Tekion ARC service advisor's morning: six repair orders. Today every part line becomes a new-part quote, even when a tested, cheaper, greener part is sitting in a sister store 8 km away."
@@ -52,6 +52,11 @@ Filter `RO-24817`: rule hits, scores, AI mode, approval, SMS, customer choice, t
 - **Advisor Console**: "9 unsold parts worth ₹1 lakh match today's jobs." Click one.
 - **RO-24820 water pump**: there was no green option in our own stores; the **Marketplace** supplier (ReGen Reman Hub) now offers a ₹2,100 reman part. On **Marketplace**, suppliers pay Tekion a listing fee, and a 3.6★ supplier is automatically excluded.
 - **ESG Report**: pick "Carmaker partner: Hyundai" and click **Save as PDF**. "This is the report a carmaker or listed dealer group needs for its sustainability disclosures."
+
+## 5f. Answers built in (30s)
+- **RO-24818**: the starter motor has an **open recall**, so it's replaced free automatically.
+- The estimate shows **parts + labour + GST**, and a **"For the dealer"** box: margin on this mix vs all-new, plus idle stock turned into cash.
+- On the customer's phone, a used part needs the **"I understand…" tick** before confirming.
 
 ## 6. Business case (40s): Impact Dashboard
 - 90-day pilot: tonnes of CO₂ avoided, ₹ lakhs saved for customers, recycled uptake rising week over week.

@@ -41,6 +41,23 @@ The repo includes a `Dockerfile` (builds the React app, serves everything from F
 
 Any Docker host works the same way (Railway, Fly.io, Google Cloud Run): `docker build -t partwise . && docker run -p 8000:8000 -e GROQ_API_KEY=... partwise`. On free plans the SQLite demo data resets when the instance restarts; use **Reset demo data** before presenting.
 
+## Sign in
+
+Staff pages need a login; the customer booking page and estimate links don't.
+
+| Username | Role | Can do |
+|---|---|---|
+| `sneha` | Service advisor | Run PartWise, edit lines, approve estimates |
+| `ravi` | Technician | Confirm each line on the car |
+| `asha` | Parts clerk | Photo-grade and stock used parts, list supplier stock |
+| `admin` | Dealer admin | Everything, including rules, learned weights, suppliers and reset |
+
+All demo accounts use the password `partwise`. Set `DEMO_PASSWORD` (and optionally `AUTH_SECRET`) in the environment to change it and hide the demo list on the login page. While demo accounts are shown, the sidebar has a one-click role switcher. Every action is checked on the server and logged under the real staff name.
+
+## Tests
+
+`pip install -r backend/requirements-dev.txt && python -m pytest backend/tests` runs 18 tests (safety, warranty, recall, eligibility, money, AI guards, access control, the full customer journey). GitHub Actions runs them and the frontend build on every push.
+
 ## What's in the prototype
 
 | Screen | What it does |
@@ -52,6 +69,10 @@ Any Docker host works the same way (Railway, Fly.io, Google Cloud Run): `docker 
 | **Photo Grading** (`/grade`) | A parts clerk photographs a used part (up to 3 photos, shrunk in the browser). A vision model (auto-detected; Groq `qwen/qwen3.8-27b`) grades it A/B/C/Reject against a fixed rubric and lists defects and good signs. Rules then block non-parts, wrong parts and safety-critical categories, flag low confidence, and suggest price and warranty from the grade. The clerk confirms before stocking, and both grades are audited. The photo travels with the part, so advisors and customers see the actual item. |
 | **Marketplace** (`/marketplace`) | Independent remanufacturers, dismantlers and carmakers' exchange programmes (fictional partners) list stock once. PartWise offers it on every matching repair order next to the group's own stores, under the same rules (grade, warranty, cheaper and greener than new), plus a minimum supplier rating. Customer picks become supplier orders. Suppliers pay Tekion a monthly listing fee, shown on the dashboard. |
 | **ESG Report** (`/report`) | A printable CO₂ and circularity report ("Save as PDF") for the dealer group or a carmaker partner (filter by make): CO₂e avoided, parts reused, reuse rate, idle stock recovered, safety lines kept new, by store, category, make and sourcing, with the methodology. Framed to support SEBI BRSR Principle 6 disclosures, with a review caveat. CSV export. |
+| **Dealer margin** | Every option shows the dealer's margin; each estimate shows the margin for the chosen mix vs all-new, plus idle stock turned into cash. The dashboard has a "Dealer view: does it pay?" panel. Margin assumptions are in `rules.yaml` → `dealer`. |
+| **Recall check** | Open manufacturer recalls are matched by vehicle and part (RECALL-01): the part is replaced free and used options are blocked. |
+| **Labour + GST** | Estimates show parts, labour (hours × rate) and GST, for the advisor and the customer (`rules.yaml` → `billing`). |
+| **Used-part acknowledgement** | Before confirming, the customer ticks "I understand this is a tested remanufactured part (grade A) with a 12-month written warranty" for each used part; it's stored and audited. |
 | **Technician check** | Before an estimate can be sent, a technician confirms each line on the car (fault confirmed, fitment matches, used part bench-tested), or marks it not needed. The customer sees "Inspected by technician". It can be switched off in rules (`workflow.require_technician_check`). |
 | **Idle-stock alerts** | The Advisor Console lists parts unsold for 12+ months that fit a repair order waiting today, within the dealer's rules, so dead stock becomes a sale. |
 | **WhatsApp** | After approval, one tap opens WhatsApp with the customer's number and the estimate link already written. It's free and needs no API account. |
