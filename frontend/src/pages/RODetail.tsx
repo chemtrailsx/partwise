@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import {
   ArrowLeft, Zap, Search, Scale, Calculator, Sparkles, CheckCircle2, Send, MessageSquare, ChevronDown,
-  Truck, Leaf, Clock, IndianRupee, ShieldCheck, Lock, Eye, ExternalLink, RefreshCw, Trash2, Plus, Smartphone, Mic,
+  Truck, Leaf, Clock, IndianRupee, ShieldCheck, Lock, Eye, ExternalLink, RefreshCw, Trash2, Plus, Smartphone, Mic, Wrench,
 } from "lucide-react";
 import { api, type Line, type Option, type Part, type RO } from "../api";
 import { AiBadge, DecisionChip, KindBadge, StatusPill, inr, ready, Spinner, kindLabel } from "../ui";
@@ -120,6 +120,7 @@ export default function RODetail() {
   const v = ro.vehicle;
   const ctx = v.context;
   const locked = ro.status === "awaiting_customer" || ro.status === "customer_approved";
+  const techPending = ro.lines.filter((l) => l.tech_status !== "confirmed").length;
   const missingReason = ro.lines.some((l) => {
     const rec = l.recommendation?.payload.recommended_id;
     return rec && sel[l.id] && sel[l.id] !== rec && !(reasons[l.id] || "").trim();
@@ -195,8 +196,9 @@ export default function RODetail() {
       {analysed && !running && (
         <div className="grid gap-6 xl:grid-cols-[1fr_380px]">
           <div className="space-y-4">
+            {!locked && <TechSummary ro={ro} onRo={setRo} />}
             {ro.lines.map((l) => (
-              <LineCard key={l.id} line={l} selected={sel[l.id]} locked={locked}
+              <LineCard key={l.id} line={l} roId={ro.id} onRo={setRo} selected={sel[l.id]} locked={locked}
                 onSelect={(oid) => setSel({ ...sel, [l.id]: oid })}
                 reason={reasons[l.id] ?? l.override_reason ?? ""}
                 onReason={(t) => setReasons({ ...reasons, [l.id]: t })} />
@@ -219,10 +221,11 @@ export default function RODetail() {
                 </div>
                 {ro.status === "recommended" && (
                   <>
-                    <button onClick={approve} disabled={approving || missingReason} className="btn-primary mt-5 w-full py-3 text-base">
+                    <button onClick={approve} disabled={approving || missingReason || techPending > 0} className="btn-primary mt-5 w-full py-3 text-base">
                       {approving ? <Spinner /> : <CheckCircle2 size={18} />} Approve & send to customer
                     </button>
                     {missingReason && <div className="mt-2 text-xs text-amber-300">Add a reason for each override first. It goes to the audit log.</div>}
+                    {techPending > 0 && <div className="mt-2 text-xs text-amber-300">Waiting for the technician to confirm {techPending} line{techPending > 1 ? "s" : ""}.</div>}
                     <div className="mt-2 text-center text-xs text-slate-500">Customer gets an SMS link to compare and choose.</div>
                   </>
                 )}
@@ -261,6 +264,10 @@ export default function RODetail() {
                   <div className="mb-3 rounded-xl bg-ink-800 p-3 text-xs text-slate-300">
                     <div className="mb-1 flex items-center gap-1 font-semibold text-slate-200"><Send size={12} /> SMS to {ro.sms[0].to_phone.replace(/\d(?=\d{4})/g, "•")} <span className="ml-auto text-slate-500">{ro.sms[0].status}</span></div>
                     {ro.sms[0].body}
+                    <a href={`https://wa.me/${ro.customer.phone.replace(/\D/g, "")}?text=${encodeURIComponent(ro.sms[0].body)}`} target="_blank" rel="noreferrer"
+                      className="mt-2 flex items-center justify-center gap-2 rounded-lg bg-[#25D366] py-2 text-xs font-bold text-white hover:opacity-90">
+                      <MessageSquare size={14} /> Send on WhatsApp
+                    </a>
                   </div>
                 )}
                 <div className="mx-auto w-[300px] rounded-[2.2rem] border-[10px] border-ink-700 bg-ink-700 shadow-2xl">
@@ -386,8 +393,8 @@ function Row({ k, v, accent, big }: { k: string; v: string; accent?: boolean; bi
   );
 }
 
-function LineCard({ line, selected, locked, onSelect, reason, onReason }: {
-  line: Line; selected?: string; locked: boolean; onSelect: (id: string) => void; reason: string; onReason: (t: string) => void;
+function LineCard({ line, roId, onRo, selected, locked, onSelect, reason, onReason }: {
+  line: Line; roId: string; onRo: (r: RO) => void; selected?: string; locked: boolean; onSelect: (id: string) => void; reason: string; onReason: (t: string) => void;
 }) {
   const rec = line.recommendation!;
   const p = rec.payload;
@@ -470,6 +477,7 @@ function LineCard({ line, selected, locked, onSelect, reason, onReason }: {
         </div>
       )}
 
+      <TechBlock line={line} roId={roId} onRo={onRo} locked={locked} greenPick={!fixed && !!p.options.find((o) => o.id === (selected ?? p.recommended_id) && o.condition !== "new")} />
       {overridden && !locked && (
         <div className="border-t border-amber-500/30 bg-amber-500/10 p-4">
           <div className="mb-1 text-xs font-semibold text-amber-200">You're overriding the recommendation. Why?</div>
@@ -505,6 +513,7 @@ function OptionRow({ o, selected, disabled, onSelect }: { o: Option; selected: b
           </a>
         )}
         {o.ai_graded && <span className="chip bg-sky-400/15 text-sky-200" title={o.ai_graded.summary}>📷 AI-graded {o.ai_graded.ai_grade}</span>}
+        {o.supplier_kind && <span className={`chip ${o.supplier_kind === "oem" ? "bg-violet-400/20 text-violet-200" : "bg-amber-400/15 text-amber-200"}`}>{o.supplier_kind === "oem" ? "CARMAKER EXCHANGE" : "MARKETPLACE"}</span>}
         <span className="text-sm text-slate-300">{o.rooftop}{o.distance_km > 0 ? ` · ${Math.round(o.distance_km)} km` : o.rooftop_id ? " · this store" : ""}</span>
         <span className="ml-auto text-sm font-bold">{o.kind === "warranty" ? <>₹0 <span className="text-xs font-normal text-slate-500 line-through">{inr(o.list_price ?? 0)}</span></> : inr(o.price)}</span>
       </div>
@@ -529,5 +538,78 @@ function OptionRow({ o, selected, disabled, onSelect }: { o: Option; selected: b
         <div className="mt-1.5 pl-7 text-xs text-red-300/80">Excluded: {o.exclusions.join(" · ")}</div>
       )}
     </label>
+  );
+}
+
+const TECH_ITEMS: [string, string][] = [
+  ["diagnosis", "Fault confirmed on the vehicle"],
+  ["fitment", "Part number / fitment matches this vehicle"],
+  ["condition", "Used part bench-tested and matches its grade"],
+];
+
+function TechSummary({ ro, onRo }: { ro: RO; onRo: (r: RO) => void }) {
+  const [busy, setBusy] = useState(false);
+  const done = ro.lines.filter((l) => l.tech_status === "confirmed").length;
+  const all = ro.lines.length;
+  if (!all) return null;
+  async function confirmAll() {
+    setBusy(true);
+    try { onRo(await api.post<RO>(`/api/ros/${ro.id}/inspect-all`, { status: "confirmed", technician: "Ravi (Technician)" })); } finally { setBusy(false); }
+  }
+  return (
+    <div className={`card flex flex-wrap items-center justify-between gap-3 p-4 ${done === all ? "border-mint-700" : "border-amber-500/40"}`}>
+      <div className="flex items-center gap-3">
+        <Wrench size={18} className={done === all ? "text-mint-400" : "text-amber-300"} />
+        <div>
+          <div className="font-semibold">Technician check · {done} of {all} confirmed</div>
+          <div className="text-xs text-slate-400">The technician confirms each fault on the car, and checks fitment and condition for used parts, before the estimate goes out.</div>
+        </div>
+      </div>
+      {done < all && <button onClick={confirmAll} disabled={busy} className="btn-ghost text-xs">{busy ? <Spinner /> : <CheckCircle2 size={14} />} Confirm all (all checks passed)</button>}
+    </div>
+  );
+}
+
+function TechBlock({ line, roId, onRo, locked, greenPick }: { line: Line; roId: string; onRo: (r: RO) => void; locked: boolean; greenPick: boolean }) {
+  const [checks, setChecks] = useState<Record<string, boolean>>({});
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const items = TECH_ITEMS.filter(([k]) => k !== "condition" || greenPick);
+
+  if (line.tech_status === "confirmed") {
+    return (
+      <div className="flex flex-wrap items-center gap-2 border-t border-ink-700 bg-mint-500/5 px-5 py-2.5 text-xs text-mint-200">
+        <Wrench size={13} /> Confirmed by {line.tech_by}
+        {line.tech_checks && <span className="text-slate-400">· {Object.entries(line.tech_checks).filter(([, v]) => v).length} checks passed</span>}
+        {line.tech_note && <span className="text-slate-300">· “{line.tech_note}”</span>}
+      </div>
+    );
+  }
+  if (locked) return null;
+
+  async function send(status: "confirmed" | "not_needed") {
+    if (status === "not_needed" && !confirm(`Remove ${line.part_name}? The technician found it isn't needed.`)) return;
+    setBusy(true); setErr("");
+    try { onRo(await api.post<RO>(`/api/ros/${roId}/lines/${line.id}/inspect`, { status, checks, note, technician: "Ravi (Technician)" })); }
+    catch (e: any) { setErr(e.message); } finally { setBusy(false); }
+  }
+  return (
+    <div className="border-t border-amber-500/30 bg-amber-500/5 px-5 py-3">
+      <div className="mb-2 flex items-center gap-2 text-xs font-semibold text-amber-200"><Wrench size={13} /> Technician check</div>
+      <div className="flex flex-wrap gap-x-5 gap-y-1">
+        {items.map(([k, label]) => (
+          <label key={k} className="flex items-center gap-2 text-xs text-slate-300">
+            <input type="checkbox" className="accent-mint-500" checked={!!checks[k]} onChange={(e) => setChecks({ ...checks, [k]: e.target.checked })} /> {label}
+          </label>
+        ))}
+      </div>
+      <div className="mt-2 flex flex-wrap gap-2">
+        <input className="input min-w-0 flex-1 py-1.5 text-xs" placeholder="Note (optional), e.g. bearing noise confirmed" value={note} onChange={(e) => setNote(e.target.value)} />
+        <button disabled={busy || !checks.diagnosis} onClick={() => send("confirmed")} className="btn-primary px-3 py-1.5 text-xs">Confirm line</button>
+        <button disabled={busy} onClick={() => send("not_needed")} className="btn-ghost px-3 py-1.5 text-xs">Not needed</button>
+      </div>
+      {err && <div className="mt-1 text-xs text-red-300">{err}</div>}
+    </div>
   );
 }

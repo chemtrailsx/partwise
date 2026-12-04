@@ -3,6 +3,7 @@
 @tailwind utilities;
 
 html, body, #root { height: 100%; }
+@media print { body { background: #fff !important; } @page { margin: 14mm; } }
 body { @apply bg-ink-950 text-slate-100 antialiased; font-feature-settings: "tnum" 1; }
 
 @layer components {

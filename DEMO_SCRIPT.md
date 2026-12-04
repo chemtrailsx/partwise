@@ -15,7 +15,12 @@ Before you start, click **Reset demo data** in the sidebar. Use a wide browser w
 - **AC compressor → COVERED · ₹0.** Extended warranty.
 - Click **What the AI saw**: "No customer personal data reaches the LLM. It explains; rules and scoring decide."
 
+## 2b. Technician check (15s)
+- "Before anything goes to the customer, the technician confirms each line on the car." Click **Confirm all**, or confirm one line with its checklist. Note the "Inspected by technician" badge the customer will see.
+
 ## 3. One-click approve and the customer's phone (60s)
+- Tap **Send on WhatsApp**: the estimate message and link are already written for the customer's number.
+- On the phone, switch to **हिंदी** or **ಕನ್ನಡ**: labels, explanations and part names change, and every price stays identical.
 - **Approve & send to customer.** Show the SMS and the live phone.
 - On the phone, the customer sees 2 options, *Recommended · saves ₹3,500*, and the plain-language reason.
 - Tap **Confirm my choices**: **+120 Green Points, 380 / 500** to the next reward.
@@ -42,6 +47,11 @@ Filter `RO-24817`: rule hits, scores, AI mode, approval, SMS, customer choice, t
 - Open **Photo Grading** on a phone, pick "Alternator", and photograph a real part (or show a photo). The AI gives a grade, defects, confidence and a suggested price and warranty. **Add to stock.**
 - Run PartWise on a repair order that needs that part: the option shows the photo and "AI-graded". The customer sees "Photo of the actual part" on their phone.
 - Then try a brake part: it's graded but blocked by SAFETY-01. "AI judges condition; rules decide what's allowed."
+
+## 5e. Marketplace, idle stock and ESG (60s)
+- **Advisor Console**: "9 unsold parts worth ₹1 lakh match today's jobs." Click one.
+- **RO-24820 water pump**: there was no green option in our own stores; the **Marketplace** supplier (ReGen Reman Hub) now offers a ₹2,100 reman part. On **Marketplace**, suppliers pay Tekion a listing fee, and a 3.6★ supplier is automatically excluded.
+- **ESG Report**: pick "Carmaker partner: Hyundai" and click **Save as PDF**. "This is the report a carmaker or listed dealer group needs for its sustainability disclosures."
 
 ## 6. Business case (40s): Impact Dashboard
 - 90-day pilot: tonnes of CO₂ avoided, ₹ lakhs saved for customers, recycled uptake rising week over week.

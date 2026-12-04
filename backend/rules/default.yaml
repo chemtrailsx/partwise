@@ -40,6 +40,14 @@ logistics:
   oem_order_days: 3
   transfer_fee_inr: 250
 
+marketplace:
+  include_suppliers: true      # stock listed by independent remanufacturers and dismantlers
+  include_oem_exchange: true   # carmakers' remanufactured exchange programmes
+  min_supplier_rating: 4.0
+
+workflow:
+  require_technician_check: true   # a technician confirms each line before the estimate is sent
+
 green_points:
   per_kg_co2: 10
   reward_threshold: 500

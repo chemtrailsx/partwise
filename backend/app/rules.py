@@ -72,6 +72,16 @@ class GreenPoints(BaseModel):
     reward_name: str
 
 
+class Marketplace(BaseModel):
+    include_suppliers: bool = True      # independent remanufacturers / dismantlers
+    include_oem_exchange: bool = True   # carmakers' own exchange programmes
+    min_supplier_rating: float = Field(default=4.0, ge=0, le=5)
+
+
+class Workflow(BaseModel):
+    require_technician_check: bool = True
+
+
 class RuleSet(BaseModel):
     version: int = 1
     scope: str
@@ -83,6 +93,8 @@ class RuleSet(BaseModel):
     co2: Co2
     logistics: Logistics
     green_points: GreenPoints
+    marketplace: Marketplace = Marketplace()
+    workflow: Workflow = Workflow()
 
 
 def parse_rules(text: str) -> RuleSet:

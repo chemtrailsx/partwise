@@ -99,6 +99,39 @@ def gather_options(part: dict, home: dict, rooftops: list[dict], vctx: dict, rul
         }
         (new_opts if s["condition"] == "new" else used).append(opt)
 
+    # Marketplace: independent suppliers and carmakers' exchange programmes deliver to the store.
+    mk = rules.marketplace
+    kinds = [k for k, on in (("supplier", mk.include_suppliers), ("oem", mk.include_oem_exchange)) if on]
+    if kinds:
+        q = ",".join("?" * len(kinds))
+        listings = db.rows(
+            f"SELECT l.*, s.name AS supplier_name, s.kind, s.lat, s.lng, s.delivery_days, s.rating FROM supplier_listings l "
+            f"JOIN suppliers s ON s.id=l.supplier_id WHERE l.part_id=? AND l.qty>0 AND s.active=1 AND s.rating>=? AND s.kind IN ({q})",
+            (part["id"], mk.min_supplier_rating, *kinds))
+        for l in listings:
+            km = road_km(home, l)
+            used.append({
+                "id": f"sup-{l['id']}",
+                "inventory_id": None,
+                "listing_id": l["id"],
+                "supplier_id": l["supplier_id"],
+                "supplier_kind": l["kind"],
+                "condition": l["condition"],
+                "grade": l["grade"],
+                "rooftop_id": None,
+                "rooftop": l["supplier_name"],
+                "distance_km": km,
+                "price": l["price"],
+                "wait_days": l["delivery_days"],
+                "co2_kg": _co2(part, l["condition"], km, rules),
+                "warranty_months": l["warranty_months"],
+                "days_in_stock": 0,
+                "source": "Carmaker exchange programme" if l["kind"] == "oem" else f"Marketplace supplier · ★{l['rating']}",
+                "qty": l["qty"],
+                "photo": None,
+                "ai_graded": None,
+            })
+
     # A factory order is always possible.
     new_opts.append({
         "id": f"oem-{part['id']}",
@@ -131,7 +164,7 @@ def check_eligibility(opt: dict, best_new: dict, vctx: dict, rules: RuleSet) -> 
         reasons.append(f"car is under {rr.young_car_years:g} years old: new-part policy")
     if opt["grade"] and GRADE_ORDER[opt["grade"]] < GRADE_ORDER[rr.min_grade]:
         reasons.append(f"grade {opt['grade']} is below minimum grade {rr.min_grade}")
-    if opt["distance_km"] > rr.max_transfer_km:
+    if not opt.get("supplier_id") and opt["distance_km"] > rr.max_transfer_km:  # suppliers deliver
         reasons.append(f"{opt['distance_km']:.0f} km away, over the {rr.max_transfer_km:g} km transfer limit")
     if opt["warranty_months"] < rr.min_warranty_months:
         reasons.append(f"{opt['warranty_months']}-month warranty, under the {rr.min_warranty_months}-month minimum")

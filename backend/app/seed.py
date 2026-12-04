@@ -128,6 +128,43 @@ FIXED_STOCK = [
 
 HERO_PARTS = {p for _, p, *_ in FIXED_STOCK}
 
+# Fictional marketplace partners (illustrative names, not real companies).
+SUPPLIERS = [
+    # id, name, kind, city, lat, lng, delivery_days, rating, listing_fee_month
+    ("SUP-RGN", "ReGen Reman Hub", "supplier", "Peenya, Bengaluru", 13.0285, 77.5197, 1, 4.6, 4999),
+    ("SUP-GCY", "GreenCycle Dismantlers", "supplier", "Nelamangala", 13.0977, 77.3936, 2, 4.2, 2999),
+    ("OEM-EXC", "Carmaker Genuine Exchange", "oem", "Hosur", 12.7409, 77.8253, 2, 4.8, 9999),
+    ("SUP-QKP", "QuickParts Salvage", "supplier", "Tumakuru", 13.3392, 77.1140, 3, 3.6, 1999),
+]
+LISTINGS = [
+    # supplier, part, condition, grade, price, warranty_months, qty
+    ("OEM-EXC", "ALT-2290", "remanufactured", "A", 5200, 12, 4),
+    ("SUP-RGN", "ALT-2290", "remanufactured", "A", 4800, 12, 2),
+    ("SUP-RGN", "STM-1180", "remanufactured", "A", 3600, 12, 3),
+    ("OEM-EXC", "ACC-5510", "remanufactured", "A", 10500, 12, 2),
+    ("OEM-EXC", "TRB-9900", "remanufactured", "A", 23000, 12, 1),
+    ("SUP-RGN", "TRB-9900", "remanufactured", "B", 21000, 12, 1),
+    ("OEM-EXC", "GBX-6000", "remanufactured", "A", 36000, 24, 1),
+    ("OEM-EXC", "ECU-8100", "remanufactured", "A", 17500, 12, 2),
+    ("SUP-RGN", "WPM-3310", "remanufactured", "A", 2100, 12, 5),
+    ("SUP-GCY", "INF-2500", "recycled", "A", 11000, 6, 2),
+    ("SUP-GCY", "HLA-9500", "recycled", "B", 4300, 6, 3),
+    ("SUP-GCY", "DRP-1450", "recycled", "B", 6200, 6, 2),
+    ("SUP-QKP", "RAD-7020", "recycled", "B", 2600, 6, 2),
+]
+MAKES = ["Maruti", "Hyundai", "Tata", "Mahindra", "Honda", "Kia", "Toyota"]
+
+
+def seed_marketplace(c):
+    """Idempotent: adds marketplace partners to databases created before the marketplace existed."""
+    if c.execute("SELECT COUNT(*) FROM suppliers").fetchone()[0]:
+        return
+    joined = (TODAY - timedelta(days=120)).isoformat()
+    c.executemany("INSERT INTO suppliers VALUES (?,?,?,?,?,?,?,?,?,1,?)", [(*s, joined) for s in SUPPLIERS])
+    c.executemany(
+        "INSERT INTO supplier_listings (supplier_id, part_id, condition, grade, price, warranty_months, qty, created_at) VALUES (?,?,?,?,?,?,?,?)",
+        [(*l, joined) for l in LISTINGS])
+
 
 def seed():
     rng = random.Random(42)
@@ -180,6 +217,7 @@ def seed():
             (1, default_rules_text(), db.now(), "system", "Initial pilot policy"),
         )
         _seed_history(c, rng)
+        seed_marketplace(c)
         db.audit(c, None, "system", "DEMO_SEEDED", {"rooftops": len(ROOFTOPS), "parts": len(PARTS)})
 
 
@@ -233,13 +271,18 @@ def _seed_history(c, rng: random.Random):
             fee = 250 if green and rng.random() < 0.8 else 0
             ts = d.replace(hour=rng.randint(9, 18), minute=rng.randint(0, 59), second=0, microsecond=0)
             c.execute(
-                "INSERT INTO outcomes (ro_id, line_id, rooftop_id, part_id, category, decision, chosen_condition, had_alternative, savings_inr, co2_saved_kg, wait_days_saved, idle_value_moved, transfer_fee, created_at, features, accepted) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                "INSERT INTO outcomes (ro_id, line_id, rooftop_id, part_id, category, decision, chosen_condition, had_alternative, savings_inr, co2_saved_kg, wait_days_saved, idle_value_moved, transfer_fee, created_at, features, accepted, make, source_kind) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 (f"RO-{rng.randint(20000, 24700)}", None, roof, pid, cat, decision, cond, alt,
                  savings, co2_saved, wait_saved, idle, fee, ts.isoformat(timespec="seconds"),
-                 json.dumps(feats) if feats else None, accepted),
+                 json.dumps(feats) if feats else None, accepted,
+                 rng.choices(MAKES, weights=[30, 22, 14, 12, 9, 7, 6])[0],
+                 ("store" if fee else rng.choice(["supplier", "oem"])) if green else "new"),
             )
 
 
 def ensure_seeded():
     if not db.row("SELECT 1 AS x FROM rooftops LIMIT 1"):
         seed()
+    elif not db.row("SELECT 1 AS x FROM suppliers LIMIT 1"):
+        with db.tx() as c:
+            seed_marketplace(c)

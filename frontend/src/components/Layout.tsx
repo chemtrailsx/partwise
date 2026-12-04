@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
-import { ClipboardList, LayoutDashboard, Network, SlidersHorizontal, ScrollText, RotateCcw, Sparkles, Leaf, Smartphone, Camera } from "lucide-react";
+import { ClipboardList, LayoutDashboard, Network, SlidersHorizontal, ScrollText, RotateCcw, Sparkles, Leaf, Smartphone, Camera, Store, FileText } from "lucide-react";
 import { api, type Meta } from "../api";
 
 const NAV = [
@@ -8,6 +8,8 @@ const NAV = [
   { to: "/dashboard", label: "Impact Dashboard", icon: LayoutDashboard },
   { to: "/network", label: "Parts Network", icon: Network },
   { to: "/grade", label: "Photo Grading", icon: Camera },
+  { to: "/marketplace", label: "Marketplace", icon: Store },
+  { to: "/report", label: "ESG Report", icon: FileText },
   { to: "/rules", label: "Rules & What-if", icon: SlidersHorizontal },
   { to: "/audit", label: "Audit Log", icon: ScrollText },
 ];
@@ -32,7 +34,7 @@ export default function Layout() {
 
   return (
     <div className="flex min-h-full">
-      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-ink-700 bg-ink-900/60 p-4 md:flex">
+      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-ink-700 bg-ink-900/60 p-4 md:flex print:!hidden">
         <div className="mb-1 flex items-center gap-2 px-2">
           <div className="grid h-8 w-8 place-items-center rounded-lg bg-mint-500 text-ink-950"><Leaf size={18} strokeWidth={2.5} /></div>
           <div className="text-xl font-extrabold tracking-tight">Part<span className="text-mint-400">Wise</span></div>
@@ -68,14 +70,14 @@ export default function Layout() {
         </div>
       </aside>
       <div className="min-w-0 flex-1">
-        <header className="flex items-center justify-between border-b border-ink-700 px-4 py-3 md:hidden">
+        <header className="flex items-center justify-between border-b border-ink-700 px-4 py-3 md:hidden print:hidden">
           <div className="text-lg font-extrabold">Part<span className="text-mint-400">Wise</span></div>
           <select className="input w-auto" onChange={(e) => nav(e.target.value)} defaultValue="">
             <option value="" disabled>Menu</option>
             {NAV.map((n) => <option key={n.to} value={n.to}>{n.label}</option>)}
           </select>
         </header>
-        <main className="mx-auto max-w-[1400px] p-4 md:p-8">
+        <main className="mx-auto max-w-[1400px] p-4 md:p-8 print:max-w-none print:p-0">
           <Outlet />
         </main>
       </div>

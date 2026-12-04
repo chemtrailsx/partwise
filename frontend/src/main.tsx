@@ -13,6 +13,8 @@ import Rules from "./pages/Rules";
 import Audit from "./pages/Audit";
 import Book from "./pages/Book";
 import Grade from "./pages/Grade";
+import Marketplace from "./pages/Marketplace";
+import Report from "./pages/Report";
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
@@ -28,6 +30,8 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
           <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/network" element={<Network />} />
           <Route path="/grade" element={<Grade />} />
+          <Route path="/marketplace" element={<Marketplace />} />
+          <Route path="/report" element={<Report />} />
           <Route path="/rules" element={<Rules />} />
           <Route path="/audit" element={<Audit />} />
           <Route path="*" element={<Navigate to="/ros" replace />} />

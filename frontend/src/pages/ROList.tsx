@@ -1,14 +1,21 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Plus, Car, ChevronRight, Zap } from "lucide-react";
+import { Plus, Car, ChevronRight, Zap, PackageSearch } from "lucide-react";
 import { api, type ROSummary } from "../api";
 import { DecisionChip, StatusPill, inr, Stat, Spinner } from "../ui";
+
+interface IdleMatch { ro_id: string; customer: string; vehicle: string; part: string; inventory_id: number; rooftop: string; distance_km: number; condition: string; grade: string | null; price: number; savings: number; days_in_stock: number }
+interface IdleResp { matches: IdleMatch[]; idle_value: number; count: number }
 
 export default function ROList() {
   const [ros, setRos] = useState<ROSummary[] | null>(null);
   const [busy, setBusy] = useState(false);
+  const [idle, setIdle] = useState<IdleResp | null>(null);
 
-  const load = () => api.get<ROSummary[]>("/api/ros").then(setRos);
+  const load = () => {
+    api.get<IdleResp>("/api/idle-matches").then(setIdle).catch(() => {});
+    return api.get<ROSummary[]>("/api/ros").then(setRos);
+  };
   useEffect(() => {
     load();
     const t = setInterval(load, 5000); // online bookings appear without a refresh
@@ -53,6 +60,24 @@ export default function ROList() {
         <Stat label="Customer savings found" value={inr(savings)} accent />
         <Stat label="CO₂ avoidable" value={`${co2.toFixed(1)} kg`} accent />
       </div>
+
+      {idle && idle.count > 0 && (
+        <div className="card border-amber-500/40 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 font-semibold"><PackageSearch size={18} className="text-amber-300" /> {idle.count} unsold parts (12+ months) match today's repair orders · {inr(idle.idle_value)} of idle stock</div>
+            <span className="text-xs text-slate-400">Fit these first: the customer saves, and dead stock becomes a sale.</span>
+          </div>
+          <div className="mt-3 grid gap-2 md:grid-cols-2 xl:grid-cols-3">
+            {idle.matches.slice(0, 6).map((m) => (
+              <Link key={`${m.ro_id}-${m.inventory_id}`} to={`/ros/${m.ro_id}`} className="rounded-xl bg-ink-850 p-3 text-sm hover:bg-ink-800">
+                <div className="flex justify-between"><span className="font-semibold">{m.part}</span><span className="text-amber-300">{Math.round(m.days_in_stock / 30)} mo idle</span></div>
+                <div className="text-xs text-slate-400">{m.ro_id} · {m.vehicle} · {m.customer}</div>
+                <div className="mt-1 text-xs text-slate-300">{m.condition} {m.grade ? `grade ${m.grade}` : ""} at {m.rooftop}{m.distance_km ? ` (${Math.round(m.distance_km)} km)` : ""} · {inr(m.price)} · saves {inr(m.savings)}</div>
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
 
       <div className="space-y-3">
         {ros.map((r) => (

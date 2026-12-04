@@ -11,7 +11,7 @@ interface Dash {
   by_rooftop: { rooftop: string; co2: number; savings: number; uptake: number }[];
   by_category: { category: string; co2: number; count: number }[];
   decision_mix: { decision: string; count: number }[];
-  tekion_revenue: { subscription_inr: number; transfer_fees_inr: number; rooftops: number; per_rooftop_month: number };
+  tekion_revenue: { subscription_inr: number; transfer_fees_inr: number; rooftops: number; per_rooftop_month: number; listing_fees_inr: number; suppliers: number };
   recent: { ro_id: string; part_name: string; chosen_condition: string; savings_inr: number; co2_saved_kg: number; created_at: string }[];
 }
 
@@ -134,8 +134,8 @@ export default function Dashboard() {
           <div className="mt-3 grid gap-3 sm:grid-cols-3">
             <Winner who="Customer" v={inrShort(k.customer_savings_inr)} sub="paid less for the same repair" />
             <Winner who="Dealer group" v={inrShort(k.idle_value_moved)} sub="idle (12+ month) stock turned into sales" />
-            <Winner who="Tekion" v={inrShort(d.tekion_revenue.subscription_inr + d.tekion_revenue.transfer_fees_inr)}
-              sub={`${d.tekion_revenue.rooftops} rooftops × ${inr(d.tekion_revenue.per_rooftop_month)}/mo + ${inr(d.tekion_revenue.transfer_fees_inr)} transfer fees`} />
+            <Winner who="Tekion" v={inrShort(d.tekion_revenue.subscription_inr + d.tekion_revenue.transfer_fees_inr + d.tekion_revenue.listing_fees_inr)}
+              sub={`${d.tekion_revenue.rooftops} rooftops × ${inr(d.tekion_revenue.per_rooftop_month)}/mo + ${inr(d.tekion_revenue.transfer_fees_inr)} transfer fees + ${inr(d.tekion_revenue.listing_fees_inr)} listing fees from ${d.tekion_revenue.suppliers} suppliers`} />
           </div>
         </div>
         <div className="card p-5">

@@ -25,6 +25,8 @@ export interface Option {
   contribution?: Record<string, number>;
   recommended: boolean;
   list_price?: number;
+  supplier_id?: string;
+  supplier_kind?: "supplier" | "oem";
   photo?: string | null;
   ai_graded?: { ai_grade: string; confidence: number; summary: string; defects: string[] } | null;
 }
@@ -73,6 +75,10 @@ export interface Line {
   override_reason: string | null;
   chosen_option: string | null;
   recommendation: Recommendation | null;
+  tech_status?: string | null;
+  tech_note?: string | null;
+  tech_checks?: Record<string, boolean> | null;
+  tech_by?: string | null;
 }
 
 export interface VehicleContext {
