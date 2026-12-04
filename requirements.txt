@@ -1,6 +1,9 @@
-fastapi>=0.110
-uvicorn>=0.29
-pydantic>=2.6
-pyyaml>=6.0
-numpy>=1.26
+# Pinned to versions tested together. Newer FastAPI releases add native telemetry
+# that crashes inside Vercel's Python runtime, so upgrade deliberately, not by accident.
+fastapi==0.123.9
+starlette==0.50.0
+uvicorn==0.38.0
+pydantic==2.11.4
+pyyaml==6.0.2
+numpy==2.2.5
 # No LLM SDK needed: PartWise calls free-tier OpenAI-compatible APIs (Groq, Gemini, Cohere, OpenRouter) over HTTPS.
