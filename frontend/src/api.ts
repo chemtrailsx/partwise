@@ -25,6 +25,8 @@ export interface Option {
   contribution?: Record<string, number>;
   recommended: boolean;
   list_price?: number;
+  photo?: string | null;
+  ai_graded?: { ai_grade: string; confidence: number; summary: string; defects: string[] } | null;
 }
 
 export interface RuleHit { rule: string; outcome: string; text: string }
@@ -131,6 +133,7 @@ export interface Meta {
   rules_version: number;
   twilio: boolean;
   voice: boolean;
+  vision: boolean;
 }
 
 export class ApiError extends Error {}

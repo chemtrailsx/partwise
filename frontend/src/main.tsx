@@ -12,6 +12,7 @@ import Network from "./pages/Network";
 import Rules from "./pages/Rules";
 import Audit from "./pages/Audit";
 import Book from "./pages/Book";
+import Grade from "./pages/Grade";
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
@@ -26,6 +27,7 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
           <Route path="/ros/:id" element={<RODetail />} />
           <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/network" element={<Network />} />
+          <Route path="/grade" element={<Grade />} />
           <Route path="/rules" element={<Rules />} />
           <Route path="/audit" element={<Audit />} />
           <Route path="*" element={<Navigate to="/ros" replace />} />

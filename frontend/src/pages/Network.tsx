@@ -40,7 +40,10 @@ export default function Network() {
     <div className="fade-in space-y-6">
       <div>
         <div className="label">Live stock across every rooftop</div>
-        <h1 className="mt-1 text-3xl font-extrabold">Parts network</h1>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="mt-1 text-3xl font-extrabold">Parts network</h1>
+          <a href="/grade" className="btn-ghost text-xs">📷 Grade & add a used part</a>
+        </div>
         <p className="mt-1 text-slate-400">PartWise only works because ARC already sees stock at every store in one place. {inrShort(totalIdle)} of {inrShort(totalValue)} stock has had no sale for 12+ months.</p>
       </div>
 

@@ -71,6 +71,8 @@ def _age_fit(condition: str, age: float) -> float:
 def gather_options(part: dict, home: dict, rooftops: list[dict], vctx: dict, rules: RuleSet) -> tuple[dict, list[dict]]:
     """Stock search across every rooftop. Returns (best_new, used_candidates)."""
     stock = db.rows("SELECT * FROM inventory WHERE part_id=? AND qty>0", (part["id"],))
+    graded = {r["inventory_id"]: json.loads(r["grading"] or "{}") for r in db.rows(
+        "SELECT inventory_id, grading FROM part_photos WHERE inventory_id IN (SELECT id FROM inventory WHERE part_id=?)", (part["id"],))}
     roofs = {r["id"]: r for r in rooftops}
     new_opts, used = [], []
     for s in stock:
@@ -91,6 +93,9 @@ def gather_options(part: dict, home: dict, rooftops: list[dict], vctx: dict, rul
             "days_in_stock": s["days_in_stock"],
             "source": s["source"],
             "qty": s["qty"],
+            "photo": f"/api/inventory/{s['id']}/photo" if s["id"] in graded else None,
+            "ai_graded": ({k: graded[s["id"]].get(k) for k in ("ai_grade", "confidence", "summary", "defects")}
+                          if s["id"] in graded else None),
         }
         (new_opts if s["condition"] == "new" else used).append(opt)
 

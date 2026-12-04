@@ -499,6 +499,12 @@ function OptionRow({ o, selected, disabled, onSelect }: { o: Option; selected: b
         <input type="radio" className="accent-mint-500" checked={selected} disabled={disabled} onChange={onSelect} />
         <KindBadge k={o.kind} grade={o.grade} />
         {o.recommended && <span className="chip bg-mint-500 text-ink-950">PartWise pick</span>}
+        {o.photo && (
+          <a href={o.photo} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} title={o.ai_graded?.summary || "Photo of this exact part"}>
+            <img src={o.photo} alt="Part photo" className="h-9 w-9 rounded-lg border border-ink-600 object-cover" loading="lazy" />
+          </a>
+        )}
+        {o.ai_graded && <span className="chip bg-sky-400/15 text-sky-200" title={o.ai_graded.summary}>📷 AI-graded {o.ai_graded.ai_grade}</span>}
         <span className="text-sm text-slate-300">{o.rooftop}{o.distance_km > 0 ? ` · ${Math.round(o.distance_km)} km` : o.rooftop_id ? " · this store" : ""}</span>
         <span className="ml-auto text-sm font-bold">{o.kind === "warranty" ? <>₹0 <span className="text-xs font-normal text-slate-500 line-through">{inr(o.list_price ?? 0)}</span></> : inr(o.price)}</span>
       </div>

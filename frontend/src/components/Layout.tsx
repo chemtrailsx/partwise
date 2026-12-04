@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
-import { ClipboardList, LayoutDashboard, Network, SlidersHorizontal, ScrollText, RotateCcw, Sparkles, Leaf, Smartphone } from "lucide-react";
+import { ClipboardList, LayoutDashboard, Network, SlidersHorizontal, ScrollText, RotateCcw, Sparkles, Leaf, Smartphone, Camera } from "lucide-react";
 import { api, type Meta } from "../api";
 
 const NAV = [
   { to: "/ros", label: "Advisor Console", icon: ClipboardList },
   { to: "/dashboard", label: "Impact Dashboard", icon: LayoutDashboard },
   { to: "/network", label: "Parts Network", icon: Network },
+  { to: "/grade", label: "Photo Grading", icon: Camera },
   { to: "/rules", label: "Rules & What-if", icon: SlidersHorizontal },
   { to: "/audit", label: "Audit Log", icon: ScrollText },
 ];

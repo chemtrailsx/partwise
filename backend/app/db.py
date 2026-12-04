@@ -78,6 +78,9 @@ CREATE TABLE IF NOT EXISTS outcomes (
   wait_days_saved REAL, idle_value_moved INTEGER, transfer_fee INTEGER, created_at TEXT
 );
 CREATE TABLE IF NOT EXISTS llm_cache (key TEXT PRIMARY KEY, value TEXT);
+CREATE TABLE IF NOT EXISTS part_photos (
+  inventory_id INTEGER PRIMARY KEY, mime TEXT, data BLOB, grading TEXT, created_at TEXT
+);
 """
 
 _lock = threading.RLock()

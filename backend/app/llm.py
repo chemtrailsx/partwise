@@ -95,7 +95,7 @@ def _pick_available_model(c: dict) -> str | None:
     return ids[0] if ids else None
 
 
-def _post(c: dict, body: dict) -> dict:
+def _post(c: dict, body: dict, timeout: int = 25) -> dict:
     req = urllib.request.Request(
         c["base_url"] + "/chat/completions",
         data=json.dumps(body).encode(),
@@ -105,7 +105,7 @@ def _post(c: dict, body: dict) -> dict:
             "User-Agent": "PartWise/1.0",  # some hosts reject the default urllib agent
         },
     )
-    with urllib.request.urlopen(req, timeout=25) as r:
+    with urllib.request.urlopen(req, timeout=timeout) as r:
         return json.loads(r.read())
 
 
@@ -169,3 +169,67 @@ def chat_json(system: str, user: str, schema_hint: dict, temperature: float = 0.
     except (KeyError, IndexError, TypeError) as e:
         raise LLMError("unexpected response shape") from e
     return _extract_json(text or "")
+
+
+# ---------------------------------------------------------------- vision (photo grading)
+_vision_cache: dict[str, str | None] = {}
+
+
+def vision_model() -> str | None:
+    """A model that accepts images: LLM_VISION_MODEL, else one the key lists with image input."""
+    c = config()
+    if not c:
+        return None
+    if os.environ.get("LLM_VISION_MODEL"):
+        return os.environ["LLM_VISION_MODEL"]
+    if c["provider"] in _vision_cache:
+        return _vision_cache[c["provider"]]
+    found = None
+    if c["provider"] == "gemini":
+        found = c["model"]  # Gemini models are multimodal
+    else:
+        req = urllib.request.Request(c["base_url"] + "/models", headers={"Authorization": f"Bearer {c['key']}", "User-Agent": "PartWise/1.0"})
+        try:
+            with urllib.request.urlopen(req, timeout=15) as r:
+                for m in json.loads(r.read()).get("data", []):
+                    if "image" in (m.get("input_modalities") or []) and m.get("active", True):
+                        found = m["id"]
+                        break
+        except Exception:
+            return None  # don't cache a network failure
+    _vision_cache[c["provider"]] = found
+    return found
+
+
+def chat_json_vision(system: str, text: str, images: list[str], schema_hint: dict) -> dict:
+    """Like chat_json, but the user turn carries images (data: URLs)."""
+    c = config()
+    model = vision_model()
+    if not c or not model:
+        raise LLMError("no vision model available for this key")
+    content = [{"type": "text", "text": text}] + [{"type": "image_url", "image_url": {"url": u}} for u in images]
+    body = {
+        "model": model,
+        "temperature": 0.1,
+        "max_tokens": 1200,
+        "messages": [{"role": "system", "content": system + "\n\nReply with ONLY a JSON object matching this JSON schema:\n" + json.dumps(schema_hint)},
+                     {"role": "user", "content": content}],
+        "response_format": {"type": "json_object"},
+    }
+    try:
+        try:
+            resp = _post(c, body, timeout=60)
+        except urllib.error.HTTPError as e:
+            if e.code != 400:
+                raise
+            body.pop("response_format")
+            resp = _post(c, body, timeout=60)
+    except urllib.error.HTTPError as e:
+        raise LLMError(f"HTTP {e.code} from {c['provider']}: {e.read()[:200].decode('utf-8', 'replace')}") from e
+    except (urllib.error.URLError, TimeoutError) as e:
+        raise LLMError(f"cannot reach {c['provider']}") from e
+    try:
+        out = resp["choices"][0]["message"]["content"]
+    except (KeyError, IndexError, TypeError) as e:
+        raise LLMError("unexpected response shape") from e
+    return _extract_json(out or "")

@@ -13,11 +13,11 @@ from datetime import date, datetime, timedelta
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, ValidationError, field_validator
 
-from . import db, diagnose, engine, explainer, learning, llm, seed, speech
+from . import db, diagnose, engine, explainer, grading, learning, llm, seed, speech
 from .rules import RuleSet, Weights, parse_rules, set_version
 
 app = FastAPI(title="PartWise API", version="1.0")
@@ -147,6 +147,7 @@ def meta():
         "rooftops": db.rows("SELECT * FROM rooftops"),
         "llm": llm.info(),
         "voice": speech.available(),
+        "vision": grading.available(),
         "rules_version": rules.version,
         "twilio": bool(os.environ.get("TWILIO_ACCOUNT_SID")),
     }
@@ -482,6 +483,7 @@ def _customer_view(ro: dict) -> dict:
                 "id": o["id"], "kind": o["kind"], "grade": o["grade"], "price": o["price"],
                 "wait_days": o["wait_days"], "warranty_months": o["warranty_months"],
                 "co2_kg": o["co2_kg"], "from": o["rooftop"], "distance_km": o["distance_km"],
+                "photo": o.get("photo"), "ai_summary": (o.get("ai_graded") or {}).get("summary"),
                 **engine.impact_of(p, o["id"], rules),
             } for o in choices],
         })
@@ -582,6 +584,114 @@ def customer_choose(token: str, body: ChooseBody):
 
 
 # ---------------------------------------------------------------- catalog / network
+# ---------------------------------------------------------------- photo grading
+IMG_RE = re.compile(r"^data:(image/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$")
+MAX_IMG_BYTES = 1_500_000
+
+
+def _decode_image(data_url: str) -> tuple[str, bytes]:
+    m = IMG_RE.match(data_url or "")
+    if not m:
+        raise HTTPException(422, "Photos must be JPEG, PNG or WebP")
+    raw = base64.b64decode(m.group(2))
+    if len(raw) > MAX_IMG_BYTES:
+        raise HTTPException(422, "Photo too large: keep each under 1.5 MB")
+    return m.group(1), raw
+
+
+class GradeBody(BaseModel):
+    part_id: str
+    condition: str = "recycled"
+    images: list[str] = Field(min_length=1, max_length=3)
+
+
+@app.post("/api/grade")
+def grade_photos(body: GradeBody):
+    """AI grades a used part from 1-3 photos; rules decide what may be done with it."""
+    if body.condition not in ("recycled", "remanufactured"):
+        raise HTTPException(422, "condition must be recycled or remanufactured")
+    part = db.row("SELECT * FROM parts WHERE id=?", (body.part_id,))
+    if not part:
+        raise HTTPException(422, "Unknown part")
+    for u in body.images:
+        _decode_image(u)
+    if not grading.available():
+        raise HTTPException(503, "Photo grading needs an AI key with a vision model")
+    try:
+        result = grading.grade(body.images, part, body.condition, current_rules())
+    except llm.LLMError as e:
+        raise HTTPException(502, f"Vision model error: {e}")
+    with db.tx() as c:
+        db.audit(c, None, "AI grader", "PHOTO_GRADED", {"part": part["name"], "ai_grade": result["ai_grade"], "grade": result["grade"],
+                                                       "confidence": result["confidence"], "checks": [k["rule"] for k in result["checks"]]})
+    return result
+
+
+class StockBody(BaseModel):
+    rooftop_id: str
+    part_id: str
+    condition: str
+    grade: str
+    price: int = Field(gt=0)
+    warranty_months: int = Field(ge=0, le=60)
+    source: str = "Trade-in salvage"
+    photo: str
+    grading: dict
+    graded_by: str = "Parts clerk"
+
+
+@app.post("/api/inventory")
+def add_stock(body: StockBody):
+    """Put a graded used part into stock, with its photo and the AI grading attached."""
+    part = db.row("SELECT * FROM parts WHERE id=?", (body.part_id,))
+    if not part or not db.row("SELECT 1 AS x FROM rooftops WHERE id=?", (body.rooftop_id,)):
+        raise HTTPException(422, "Unknown part or rooftop")
+    rules = current_rules()
+    if part["safety_critical"] or part["category"] in rules.safety.new_only_categories:
+        raise HTTPException(422, "Safety-critical parts are never stocked for fitting (SAFETY-01)")
+    if body.condition not in ("recycled", "remanufactured") or body.grade not in ("A", "B", "C"):
+        raise HTTPException(422, "Only grade A, B or C recycled/remanufactured parts can be stocked")
+    if body.grading.get("grade") == "REJECT":
+        raise HTTPException(422, "The AI rejected this part; it can't be stocked")
+    if body.price >= part["new_price"]:
+        raise HTTPException(422, "A used part must cost less than new")
+    mime, raw = _decode_image(body.photo)
+    ai_grade = body.grading.get("ai_grade")
+    with db.tx() as c:
+        cur = c.execute("INSERT INTO inventory (rooftop_id, part_id, condition, grade, qty, price, warranty_months, days_in_stock, source) VALUES (?,?,?,?,?,?,?,?,?)",
+                        (body.rooftop_id, body.part_id, body.condition, body.grade, 1, body.price, body.warranty_months, 0, body.source))
+        inv_id = cur.lastrowid
+        keep = {k: body.grading.get(k) for k in ("ai_grade", "grade", "confidence", "summary", "defects", "positives", "model")}
+        keep["final_grade"] = body.grade
+        c.execute("INSERT INTO part_photos VALUES (?,?,?,?,?)", (inv_id, mime, raw, json.dumps(keep, ensure_ascii=False), db.now()))
+        db.audit(c, None, body.graded_by, "PART_STOCKED", {"inventory_id": inv_id, "part": part["name"], "rooftop": body.rooftop_id,
+                                                           "ai_grade": ai_grade, "final_grade": body.grade,
+                                                           "human_override": ai_grade not in (None, body.grade), "price": body.price})
+    return {"inventory_id": inv_id, "photo": f"/api/inventory/{inv_id}/photo"}
+
+
+@app.get("/api/inventory/{inv_id}/photo", include_in_schema=False)
+def stock_photo(inv_id: int):
+    r = db.row("SELECT mime, data FROM part_photos WHERE inventory_id=?", (inv_id,))
+    if not r and db.refresh():
+        r = db.row("SELECT mime, data FROM part_photos WHERE inventory_id=?", (inv_id,))
+    if not r:
+        raise HTTPException(404, "No photo")
+    return Response(content=r["data"], media_type=r["mime"], headers={"Cache-Control": "public, max-age=86400"})
+
+
+@app.get("/api/graded")
+def graded_parts():
+    rows = db.rows(
+        "SELECT i.id, i.rooftop_id, i.part_id, i.condition, i.grade, i.price, i.warranty_months, i.qty, ph.grading, ph.created_at, "
+        "p.name AS part_name, p.new_price, r.short AS rooftop FROM part_photos ph JOIN inventory i ON i.id=ph.inventory_id "
+        "JOIN parts p ON p.id=i.part_id JOIN rooftops r ON r.id=i.rooftop_id ORDER BY ph.created_at DESC LIMIT 30")
+    for r in rows:
+        r["grading"] = json.loads(r["grading"] or "{}")
+        r["photo"] = f"/api/inventory/{r['id']}/photo"
+    return rows
+
+
 @app.get("/api/catalog")
 def catalog():
     return db.rows("SELECT * FROM parts ORDER BY name")

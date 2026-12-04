@@ -8,6 +8,7 @@ interface COpt {
   id: string; kind: "new" | "remanufactured" | "recycled" | "warranty"; grade: string | null; price: number;
   wait_days: number; warranty_months: number; co2_kg: number; from: string; distance_km: number;
   savings_inr: number; co2_saved_kg: number; wait_days_saved: number; green_points: number;
+  photo?: string | null; ai_summary?: string | null;
 }
 interface CLine { line_id: number; part: string; decision: string; fixed: boolean; recommended_id: string; chosen_id: string | null; message: string; options: COpt[] }
 interface CView {
@@ -148,6 +149,12 @@ export default function Customer() {
                         {rec && o.savings_inr > 0 && <div className="mt-1 text-sm font-bold text-[#17784f]">Recommended · saves {inr(o.savings_inr)}</div>}
                         {rec && o.savings_inr <= 0 && <div className="mt-1 text-sm font-bold text-slate-700">Recommended</div>}
                         {o.green_points > 0 && <div className="mt-1 text-xs font-semibold text-[#22a971]">+{o.green_points} Green Points</div>}
+                        {o.photo && (
+                          <div className="mt-2 flex items-center gap-2 rounded-lg bg-white/70 p-1.5">
+                            <img src={o.photo} alt="The actual part" className="h-14 w-14 rounded-md object-cover" loading="lazy" />
+                            <div className="text-[11px] leading-snug text-slate-600"><b>Photo of the actual part.</b> {o.ai_summary || "Checked and graded before stocking."}</div>
+                          </div>
+                        )}
                       </button>
                     );
                   })}
