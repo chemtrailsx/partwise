@@ -11,6 +11,7 @@ from datetime import date
 import numpy as np
 
 from . import db
+from .settings import money
 from .rules import GRADE_ORDER, RuleSet
 
 ROAD_FACTOR = 1.5  # straight-line -> approximate road distance in Bengaluru traffic
@@ -33,6 +34,7 @@ def vehicle_context(v: dict) -> dict:
     if isinstance(cats, str):
         cats = json.loads(cats or "[]")
     return {
+        "make": (v.get("make_model") or "").split(" ")[0],
         "age_years": max(age, 0.0),
         "km": v["km"],
         "factory_warranty_active": factory_active,
@@ -164,6 +166,9 @@ def check_eligibility(opt: dict, best_new: dict, vctx: dict, rules: RuleSet) -> 
         reasons.append(f"car is under {rr.young_car_years:g} years old: new-part policy")
     if opt["grade"] and GRADE_ORDER[opt["grade"]] < GRADE_ORDER[rr.min_grade]:
         reasons.append(f"grade {opt['grade']} is below minimum grade {rr.min_grade}")
+    oem_made = opt.get("supplier_kind") == "oem" or opt.get("source") == "Reman exchange programme"
+    if vctx.get("make") and vctx["make"].lower() in [m.lower() for m in rules.oem_policy.genuine_only_makes] and not oem_made:
+        reasons.append(f"carmaker policy ({vctx['make']}): only carmaker-remanufactured parts may replace new")
     if not opt.get("supplier_id") and opt["distance_km"] > rr.max_transfer_km:  # suppliers deliver
         reasons.append(f"{opt['distance_km']:.0f} km away, over the {rr.max_transfer_km:g} km transfer limit")
     if opt["warranty_months"] < rr.min_warranty_months:
@@ -208,7 +213,7 @@ def analyze_line(part: dict, vehicle: dict, home: dict, rooftops: list[dict], ru
         (part["id"], vehicle.get("make_model", ""), vehicle.get("year", 0)))
     if recall:
         hits.append({"rule": "RECALL-01", "outcome": "recall",
-                     "text": f"Open recall {recall['id']} for this vehicle: {recall['title']}. {recall['remedy']}, ₹0"})
+                     "text": f"Open recall {recall['id']} for this vehicle: {recall['title']}. {recall['remedy']}, {money(0)}"})
         decision = "WARRANTY"
     elif is_safety:
         hits.append({"rule": "SAFETY-01", "outcome": "new_only",
@@ -216,11 +221,11 @@ def analyze_line(part: dict, vehicle: dict, home: dict, rooftops: list[dict], ru
         decision = "NEW_ONLY"
     elif vctx["factory_warranty_active"] and part["category"] not in rules.warranty.factory_excluded_categories:
         hits.append({"rule": "WAR-01", "outcome": "warranty",
-                     "text": f"Factory warranty active until {vctx['factory_warranty_until']}: warranty-approved part at ₹0"})
+                     "text": f"Factory warranty active until {vctx['factory_warranty_until']}: warranty-approved part at {money(0)}"})
         decision = "WARRANTY"
     elif vctx["ext_warranty_active"] and part["category"] in vctx["ext_warranty_categories"]:
         hits.append({"rule": "WAR-02", "outcome": "warranty",
-                     "text": f"Extended warranty covers '{part['category']}' until {vctx['ext_warranty_until']}: warranty-approved part at ₹0"})
+                     "text": f"Extended warranty covers '{part['category']}' until {vctx['ext_warranty_until']}: warranty-approved part at {money(0)}"})
         decision = "WARRANTY"
     else:
         hits.append({"rule": "SAFETY-01", "outcome": "pass", "text": "Not a safety-critical part"})
@@ -241,6 +246,16 @@ def analyze_line(part: dict, vehicle: dict, home: dict, rooftops: list[dict], ru
 
     candidates = [best_new] + [o for o in used if o["eligible"]]
     score(candidates, weights)
+    # Remanufactured first: carmaker reman programmes lead, other remanufacturers next, salvage last.
+    for o in candidates:
+        if o["condition"] == "new":
+            continue
+        oem_made = o.get("supplier_kind") == "oem" or o.get("source") == "Reman exchange programme"
+        bonus = rules.supply.oem_reman_bonus if oem_made else rules.supply.reman_bonus if o["condition"] == "remanufactured" else 0.0
+        if bonus:
+            o["contribution"]["source"] = round(bonus, 1)
+            o["score"] = round(min(100.0, o["score"] + bonus), 1)
+        o["supply_tier"] = "Carmaker reman" if oem_made else "Remanufactured" if o["condition"] == "remanufactured" else "Recycled"
 
     # ---- 3. Pick ---------------------------------------------------------
     if decision in ("NEW_ONLY", "WARRANTY"):
@@ -282,6 +297,19 @@ def analyze_line(part: dict, vehicle: dict, home: dict, rooftops: list[dict], ru
         o["cash_released"] = o["price"] if o.get("inventory_id") and o.get("days_in_stock", 0) > 365 else 0
     labour = 0 if decision == "WARRANTY" else int(round(float(part.get("labor_hours") or 0) * rules.billing.labour_rate_inr_per_hour))
 
+    # CO2 is an estimate: carry an uncertainty band from the factor ranges in rules.yaml.
+    lo_r, hi_r = rules.co2.remanufactured_range, rules.co2.recycled_range
+    for o in options:
+        transport = o["co2_kg"] - part["new_co2_kg"] * (rules.co2.remanufactured_factor if o["condition"] == "remanufactured"
+                                                       else rules.co2.recycled_factor if o["condition"] == "recycled" else 1.0)
+        if o["condition"] == "remanufactured":
+            lo_f, hi_f = lo_r
+        elif o["condition"] == "recycled":
+            lo_f, hi_f = hi_r
+        else:
+            lo_f = hi_f = 1.0
+        o["co2_range"] = [round(part["new_co2_kg"] * lo_f + transport, 1), round(part["new_co2_kg"] * hi_f + transport, 1)]
+
     savings = (best_new["price"] - pick["price"]) if pick is not best_new else 0
     co2_saved = round(best_new["co2_kg"] - pick["co2_kg"], 1) if pick is not best_new else 0.0
     wait_saved = best_new["wait_days"] - pick["wait_days"] if pick is not best_new else 0
@@ -303,6 +331,8 @@ def analyze_line(part: dict, vehicle: dict, home: dict, rooftops: list[dict], ru
         "rules_version": rules.version,
         "blocked_alternatives": sum(1 for o in used if not o["eligible"]),
         "recall": {k: recall[k] for k in ("id", "title", "remedy")} if recall else None,
+        "co2_saved_range": ([round(best_new["co2_kg"] - pick["co2_range"][1], 1), round(best_new["co2_kg"] - pick["co2_range"][0], 1)]
+                            if pick is not best_new else [0.0, 0.0]),
         "labour_hours": float(part.get("labor_hours") or 0),
         "labour_inr": labour,
         "dealer": {"pick_margin": pick["dealer_margin"], "new_margin": best_new["dealer_margin"],

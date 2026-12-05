@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Plus, Car, ChevronRight, Zap, PackageSearch } from "lucide-react";
 import { api, can, type ROSummary } from "../api";
-import { DecisionChip, StatusPill, inr, Stat, Spinner } from "../ui";
+import { DecisionChip, StatusPill, inr, Stat, Spinner, dist, odo } from "../ui";
 
 interface IdleMatch { ro_id: string; customer: string; vehicle: string; part: string; inventory_id: number; rooftop: string; distance_km: number; condition: string; grade: string | null; price: number; savings: number; days_in_stock: number }
 interface IdleResp { matches: IdleMatch[]; idle_value: number; count: number }
@@ -72,7 +72,7 @@ export default function ROList() {
               <Link key={`${m.ro_id}-${m.inventory_id}`} to={`/ros/${m.ro_id}`} className="rounded-xl bg-ink-850 p-3 text-sm hover:bg-ink-800">
                 <div className="flex justify-between"><span className="font-semibold">{m.part}</span><span className="text-amber-300">{Math.round(m.days_in_stock / 30)} mo idle</span></div>
                 <div className="text-xs text-slate-400">{m.ro_id} · {m.vehicle} · {m.customer}</div>
-                <div className="mt-1 text-xs text-slate-300">{m.condition} {m.grade ? `grade ${m.grade}` : ""} at {m.rooftop}{m.distance_km ? ` (${Math.round(m.distance_km)} km)` : ""} · {inr(m.price)} · saves {inr(m.savings)}</div>
+                <div className="mt-1 text-xs text-slate-300">{m.condition} {m.grade ? `grade ${m.grade}` : ""} at {m.rooftop}{m.distance_km ? ` (${dist(m.distance_km)})` : ""} · {inr(m.price)} · saves {inr(m.savings)}</div>
               </Link>
             ))}
           </div>
@@ -89,7 +89,7 @@ export default function ROList() {
                 <StatusPill s={r.status} />
                 {r.source === "customer" && <span className="chip bg-mint-500/15 text-mint-300">ONLINE BOOKING</span>}
               </div>
-              <div className="text-sm text-slate-300">{r.year} {r.make_model} · {r.km.toLocaleString("en-IN")} km · {r.customer_name}</div>
+              <div className="text-sm text-slate-300">{r.year} {r.make_model} · {odo(r.km)} · {r.customer_name}</div>
               <div className="text-xs text-slate-500">{r.complaint}</div>
             </div>
             <div className="flex max-w-[460px] flex-wrap gap-1.5">

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Leaf, Sparkles, Wrench, Lock, Mic } from "lucide-react";
 import { api, type Meta } from "../api";
+import { region, toKm } from "../ui";
 import VoiceInput, { type Transcript } from "../components/VoiceInput";
 
 const CATS = [
@@ -19,7 +20,7 @@ const THIS_YEAR = new Date().getFullYear();
 export default function Book() {
   const nav = useNavigate();
   const [f, setF] = useState({
-    customer_name: "", phone: "+91 ", make_model: "", body: "hatchback", year: THIS_YEAR - 5, km: 60000,
+    customer_name: "", phone: region().phone_prefix + " ", make_model: "", body: "hatchback", year: THIS_YEAR - 5, km: region().distance_unit === "mi" ? 40000 : 60000,
     factory_warranty_until: "", ext_warranty_active: false, ext_warranty_until: "", ext_warranty_categories: [] as string[],
   });
   const [complaint, setComplaint] = useState("");
@@ -29,7 +30,7 @@ export default function Book() {
   const [voice, setVoice] = useState<Transcript | null>(null);
 
   useEffect(() => {
-    document.title = "Book a service · Apex Motors";
+    document.title = `Book a service · ${region().dealer_group.replace(" Group", "")}`;
     api.get<Meta>("/api/meta").then((m) => setVoiceOn(!!m.voice)).catch(() => setVoiceOn(false));
   }, []);
 
@@ -45,7 +46,7 @@ export default function Book() {
     setBusy(true);
     try {
       const r = await api.post<{ token: string }>("/api/intake", {
-        vehicle: { ...f, factory_warranty_until: f.factory_warranty_until || null, ext_warranty_until: f.ext_warranty_active ? f.ext_warranty_until : null },
+        vehicle: { ...f, km: toKm(f.km), factory_warranty_until: f.factory_warranty_until || null, ext_warranty_until: f.ext_warranty_active ? f.ext_warranty_until : null },
         complaint,
         voice: !!voice,
         language: voice?.language ?? null,
@@ -59,7 +60,7 @@ export default function Book() {
     <div className="min-h-full bg-slate-50 text-slate-900">
       <div className="mx-auto max-w-md">
         <div className="bg-[#0f1916] px-5 pb-8 pt-7 text-white">
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-[#5ee3a8]"><Leaf size={14} /> Apex Motors · Book a service</div>
+          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-[#5ee3a8]"><Leaf size={14} /> {region().dealer_group.replace(" Group", "")} · Book a service</div>
           <div className="mt-2 text-2xl font-bold">What's wrong with your car?</div>
           <div className="mt-1 text-sm text-slate-300">Tell us in your own words. We'll check parts across all our stores and send you options, including cheaper, greener ones where they're safe.</div>
         </div>
@@ -87,9 +88,9 @@ export default function Book() {
 
           <Card title="Your car">
             <div className="grid grid-cols-2 gap-3">
-              <In label="Make & model" span><input className="inp" placeholder="e.g. Hyundai i20" value={f.make_model} onChange={(e) => set("make_model", e.target.value)} /></In>
+              <In label="Make & model" span><input className="inp" placeholder={`e.g. ${region().example_car}`} value={f.make_model} onChange={(e) => set("make_model", e.target.value)} /></In>
               <In label="Year"><input type="number" className="inp" value={f.year} onChange={(e) => set("year", +e.target.value)} /></In>
-              <In label="Odometer (km)"><input type="number" className="inp" value={f.km} onChange={(e) => set("km", +e.target.value)} /></In>
+              <In label={`Odometer (${region().distance_unit})`}><input type="number" className="inp" value={f.km} onChange={(e) => set("km", +e.target.value)} /></In>
               <In label="Body type" span>
                 <select className="inp" value={f.body} onChange={(e) => set("body", e.target.value)}>{["hatchback", "sedan", "SUV", "MUV"].map((b) => <option key={b}>{b}</option>)}</select>
               </In>

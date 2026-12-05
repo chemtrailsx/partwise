@@ -2,6 +2,7 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import "./index.css";
+import { setPresenter, setRegion } from "./ui";
 import Layout from "./components/Layout";
 import ROList from "./pages/ROList";
 import RODetail from "./pages/RODetail";
@@ -16,7 +17,12 @@ import Grade from "./pages/Grade";
 import Marketplace from "./pages/Marketplace";
 import Report from "./pages/Report";
 import Login from "./pages/Login";
+import Survey from "./pages/Survey";
+import How from "./pages/How";
+import Roi from "./pages/Roi";
 
+// Load the region (currency, units, languages) before the first render.
+fetch("/api/meta").then((r) => r.json()).then((m) => { setRegion(m.region); setPresenter(m.presenter); }).catch(() => {}).finally(() =>
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <BrowserRouter>
@@ -24,6 +30,7 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
         <Route path="/c/:token" element={<Customer />} />
         <Route path="/book" element={<Book />} />
         <Route path="/login" element={<Login />} />
+        <Route path="/survey" element={<Survey />} />
         <Route element={<Layout />}>
           <Route path="/" element={<Navigate to="/ros" replace />} />
           <Route path="/ros" element={<ROList />} />
@@ -34,6 +41,8 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
           <Route path="/grade" element={<Grade />} />
           <Route path="/marketplace" element={<Marketplace />} />
           <Route path="/report" element={<Report />} />
+          <Route path="/how" element={<How />} />
+          <Route path="/roi" element={<Roi />} />
           <Route path="/rules" element={<Rules />} />
           <Route path="/audit" element={<Audit />} />
           <Route path="*" element={<Navigate to="/ros" replace />} />
@@ -41,4 +50,4 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
       </Routes>
     </BrowserRouter>
   </React.StrictMode>,
-);
+));

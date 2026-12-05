@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { MapPin, Truck, Search } from "lucide-react";
 import { api } from "../api";
-import { inr, inrShort, KindBadge } from "../ui";
+import { inr, inrShort, KindBadge, dist } from "../ui";
 
 interface Roof {
   id: string; name: string; short: string; area: string; lat: number; lng: number; is_home: number; distance_km: number;
@@ -51,7 +51,7 @@ export default function Network() {
         <div className="card p-4">
           <svg viewBox="0 0 600 360" className="w-full">
             <circle cx={hp.x} cy={hp.y} r={n.max_transfer_km * pxPerKm} fill="#3ecf8e" fillOpacity={0.05} stroke="#3ecf8e" strokeOpacity={0.35} strokeDasharray="5 5" />
-            <text x={hp.x} y={hp.y - n.max_transfer_km * pxPerKm + 14} textAnchor="middle" fill="#5ee3a8" fontSize={11} opacity={0.8}>{n.max_transfer_km} km transfer radius</text>
+            <text x={hp.x} y={hp.y - n.max_transfer_km * pxPerKm + 14} textAnchor="middle" fill="#5ee3a8" fontSize={11} opacity={0.8}>{dist(n.max_transfer_km)} transfer radius</text>
             {n.rooftops.filter((r) => !r.is_home).map((r) => {
               const p = proj(r.lat, r.lng);
               const inRange = r.distance_km <= n.max_transfer_km;
@@ -72,7 +72,7 @@ export default function Network() {
                 <g key={r.id} onClick={() => setActive(on ? null : r.id)} className="cursor-pointer">
                   <circle cx={p.x} cy={p.y} r={rad} fill={r.is_home ? "#3ecf8e" : "#182823"} stroke={on ? "#fff" : "#3ecf8e"} strokeWidth={on ? 3 : 1.5} />
                   <text x={p.x} y={y1} textAnchor="middle" fill="#e2e8f0" fontSize={12} fontWeight={600}>{r.short}</text>
-                  <text x={p.x} y={y1 + 14} textAnchor="middle" fill="#94a3b8" fontSize={10}>{r.is_home ? "this store" : `${Math.round(r.distance_km)} km`} · idle {inrShort(r.idle_value)}</text>
+                  <text x={p.x} y={y1 + 14} textAnchor="middle" fill="#94a3b8" fontSize={10}>{r.is_home ? "this store" : `${dist(r.distance_km)}`} · idle {inrShort(r.idle_value)}</text>
                 </g>
               );
             })}
@@ -85,7 +85,7 @@ export default function Network() {
             <button key={r.id} onClick={() => setActive(active === r.id ? null : r.id)} className={`card w-full p-3 text-left transition ${active === r.id ? "border-mint-500" : ""}`}>
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2 font-semibold"><MapPin size={14} className={r.is_home ? "text-mint-400" : "text-slate-500"} />{r.name}</div>
-                <div className="text-xs text-slate-400">{r.is_home ? "home" : `${Math.round(r.distance_km)} km`}</div>
+                <div className="text-xs text-slate-400">{r.is_home ? "home" : dist(r.distance_km)}</div>
               </div>
               <div className="mt-1 flex flex-wrap gap-3 text-xs text-slate-400">
                 <span>{r.units} units</span>

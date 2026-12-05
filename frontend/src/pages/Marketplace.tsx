@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Store, Star, Truck, Plus, Power, BadgeIndianRupee, Factory } from "lucide-react";
 import { api, can, type Part } from "../api";
-import { inr, Spinner, KindBadge, Stat } from "../ui";
+import { inr, Spinner, KindBadge, Stat, region } from "../ui";
 
 interface Supplier {
   id: string; name: string; kind: "supplier" | "oem"; city: string; delivery_days: number; rating: number;
@@ -127,7 +127,7 @@ export default function Marketplace() {
               <select className="input" value={form.grade} onChange={(e) => setForm({ ...form, grade: e.target.value })}>
                 {["A", "B", "C"].map((g) => <option key={g} value={g}>Grade {g}</option>)}
               </select>
-              <label className="text-xs text-slate-400">Price ₹<input type="number" className="input mt-1" value={form.price} onChange={(e) => setForm({ ...form, price: +e.target.value })} /></label>
+              <label className="text-xs text-slate-400">Price {region().symbol}<input type="number" className="input mt-1" value={form.price} onChange={(e) => setForm({ ...form, price: +e.target.value })} /></label>
               <label className="text-xs text-slate-400">Warranty (mo)<input type="number" className="input mt-1" value={form.warranty_months} onChange={(e) => setForm({ ...form, warranty_months: +e.target.value })} /></label>
               <label className="col-span-2 text-xs text-slate-400">Quantity<input type="number" className="input mt-1" value={form.qty} onChange={(e) => setForm({ ...form, qty: +e.target.value })} /></label>
             </div>

@@ -1,7 +1,7 @@
 /** Fixed labels on the customer page. Sentences written by the AI are translated by the backend. */
-export type Lang = "en" | "hi" | "kn";
+export type Lang = "en" | "hi" | "kn" | "es";
 
-export const LANG_NAMES: Record<Lang, string> = { en: "English", hi: "हिंदी", kn: "ಕನ್ನಡ" };
+export const LANG_NAMES: Record<Lang, string> = { en: "English", hi: "हिंदी", kn: "ಕನ್ನಡ", es: "Español" };
 
 type Dict = Record<string, string>;
 
@@ -11,7 +11,7 @@ const en: Dict = {
   thanks: "Thanks, {name}!",
   request: "Request {ro} · {vehicle}",
   preparing: "Your advisor is preparing your estimate",
-  checking: "We're checking new, remanufactured and recycled parts across all {n} Apex Motors stores. This page updates by itself, and we'll also text you.",
+  checking: "We're checking new, remanufactured and recycled parts across all {n} stores in the group. This page updates by itself, and we'll also text you.",
   told_us: "You told us",
   likely: "Likely parts to check",
   tech_confirms: "A technician confirms before anything is quoted.",
@@ -23,7 +23,7 @@ const en: Dict = {
   confirmed: "Confirmed. Your advisor has your choices and the work is scheduled.",
   covered: "Covered",
   safety: "Safety part",
-  warranty_part: "₹0 · warranty-approved part",
+  warranty_part: "{zero} · warranty-approved part",
   new_part: "New part · {price}",
   options: "Your {part}: {n} options",
   new: "New", remanufactured: "Remanufactured", recycled: "Recycled", warranty: "Warranty part",
@@ -46,7 +46,7 @@ const en: Dict = {
   inspected: "Inspected by technician",
   loading: "Loading your estimate…",
   language: "Language",
-  parts: "Parts", labour: "Labour", gst: "GST ({p}%)", grand_total: "Total to pay",
+  parts: "Parts", labour: "Labour", gst: "{tax} ({p}%)", grand_total: "Total to pay",
   recall: "Recall · free",
   ack: "I understand this is a tested {kind} part{grade} with a {n}-month written warranty.",
   ack_needed: "Please tick the box for each used part to continue.",
@@ -58,7 +58,7 @@ const hi: Dict = {
   thanks: "धन्यवाद, {name}!",
   request: "अनुरोध {ro} · {vehicle}",
   preparing: "आपके सर्विस सलाहकार आपका अनुमान तैयार कर रहे हैं",
-  checking: "हम Apex Motors के सभी {n} स्टोर में नए, रीमैन्युफैक्चर्ड और रीसाइकल्ड पार्ट्स देख रहे हैं। यह पेज अपने आप अपडेट होगा, और हम आपको SMS भी भेजेंगे।",
+  checking: "हम ग्रुप के सभी {n} स्टोर में नए, रीमैन्युफैक्चर्ड और रीसाइकल्ड पार्ट्स देख रहे हैं। यह पेज अपने आप अपडेट होगा, और हम आपको SMS भी भेजेंगे।",
   told_us: "आपने बताया",
   likely: "जाँचने लायक संभावित पार्ट्स",
   tech_confirms: "कोई भी कीमत बताने से पहले टेक्नीशियन जाँच करेगा।",
@@ -70,7 +70,7 @@ const hi: Dict = {
   confirmed: "पुष्टि हो गई। आपके सलाहकार के पास आपकी पसंद पहुँच गई है और काम शेड्यूल हो गया है।",
   covered: "वारंटी में शामिल",
   safety: "सेफ़्टी पार्ट",
-  warranty_part: "₹0 · वारंटी द्वारा मंज़ूर पार्ट",
+  warranty_part: "{zero} · वारंटी द्वारा मंज़ूर पार्ट",
   new_part: "नया पार्ट · {price}",
   options: "आपका {part}: {n} विकल्प",
   new: "नया", remanufactured: "रीमैन्युफैक्चर्ड", recycled: "रीसाइकल्ड", warranty: "वारंटी पार्ट",
@@ -93,7 +93,7 @@ const hi: Dict = {
   inspected: "टेक्नीशियन ने जाँच की",
   loading: "आपका अनुमान लोड हो रहा है…",
   language: "भाषा",
-  parts: "पार्ट्स", labour: "मज़दूरी", gst: "GST ({p}%)", grand_total: "कुल भुगतान",
+  parts: "पार्ट्स", labour: "मज़दूरी", gst: "{tax} ({p}%)", grand_total: "कुल भुगतान",
   recall: "रिकॉल · मुफ़्त",
   ack: "मैं समझता/समझती हूँ कि यह जाँचा हुआ {kind} पार्ट है{grade}, जिसके साथ {n} महीने की लिखित वारंटी है।",
   ack_needed: "आगे बढ़ने के लिए हर इस्तेमाल किए गए पार्ट का बॉक्स टिक करें।",
@@ -105,7 +105,7 @@ const kn: Dict = {
   thanks: "ಧನ್ಯವಾದಗಳು, {name}!",
   request: "ವಿನಂತಿ {ro} · {vehicle}",
   preparing: "ನಿಮ್ಮ ಸರ್ವೀಸ್ ಸಲಹೆಗಾರರು ಅಂದಾಜು ಸಿದ್ಧಪಡಿಸುತ್ತಿದ್ದಾರೆ",
-  checking: "Apex Motors ನ ಎಲ್ಲಾ {n} ಮಳಿಗೆಗಳಲ್ಲಿ ಹೊಸ, ಮರುನಿರ್ಮಿತ ಮತ್ತು ಮರುಬಳಕೆಯ ಭಾಗಗಳನ್ನು ಪರಿಶೀಲಿಸುತ್ತಿದ್ದೇವೆ. ಈ ಪುಟ ತಾನಾಗಿಯೇ ಅಪ್‌ಡೇಟ್ ಆಗುತ್ತದೆ, ಮತ್ತು ನಾವು SMS ಕೂಡ ಕಳುಹಿಸುತ್ತೇವೆ.",
+  checking: "ಗುಂಪಿನ ಎಲ್ಲಾ {n} ಮಳಿಗೆಗಳಲ್ಲಿ ಹೊಸ, ಮರುನಿರ್ಮಿತ ಮತ್ತು ಮರುಬಳಕೆಯ ಭಾಗಗಳನ್ನು ಪರಿಶೀಲಿಸುತ್ತಿದ್ದೇವೆ. ಈ ಪುಟ ತಾನಾಗಿಯೇ ಅಪ್‌ಡೇಟ್ ಆಗುತ್ತದೆ, ಮತ್ತು ನಾವು SMS ಕೂಡ ಕಳುಹಿಸುತ್ತೇವೆ.",
   told_us: "ನೀವು ತಿಳಿಸಿದ್ದು",
   likely: "ಪರಿಶೀಲಿಸಬೇಕಾದ ಸಂಭವನೀಯ ಭಾಗಗಳು",
   tech_confirms: "ಬೆಲೆ ತಿಳಿಸುವ ಮೊದಲು ತಂತ್ರಜ್ಞರು ಖಚಿತಪಡಿಸುತ್ತಾರೆ.",
@@ -117,7 +117,7 @@ const kn: Dict = {
   confirmed: "ಖಚಿತವಾಗಿದೆ. ನಿಮ್ಮ ಆಯ್ಕೆಗಳು ಸಲಹೆಗಾರರಿಗೆ ತಲುಪಿವೆ ಮತ್ತು ಕೆಲಸ ನಿಗದಿಯಾಗಿದೆ.",
   covered: "ವಾರಂಟಿಯಲ್ಲಿದೆ",
   safety: "ಸುರಕ್ಷತಾ ಭಾಗ",
-  warranty_part: "₹0 · ವಾರಂಟಿ ಅನುಮೋದಿತ ಭಾಗ",
+  warranty_part: "{zero} · ವಾರಂಟಿ ಅನುಮೋದಿತ ಭಾಗ",
   new_part: "ಹೊಸ ಭಾಗ · {price}",
   options: "ನಿಮ್ಮ {part}: {n} ಆಯ್ಕೆಗಳು",
   new: "ಹೊಸದು", remanufactured: "ಮರುನಿರ್ಮಿತ", recycled: "ಮರುಬಳಕೆಯ", warranty: "ವಾರಂಟಿ ಭಾಗ",
@@ -140,38 +140,85 @@ const kn: Dict = {
   inspected: "ತಂತ್ರಜ್ಞರು ಪರಿಶೀಲಿಸಿದ್ದಾರೆ",
   loading: "ನಿಮ್ಮ ಅಂದಾಜು ಲೋಡ್ ಆಗುತ್ತಿದೆ…",
   language: "ಭಾಷೆ",
-  parts: "ಭಾಗಗಳು", labour: "ಕೂಲಿ", gst: "GST ({p}%)", grand_total: "ಒಟ್ಟು ಪಾವತಿ",
+  parts: "ಭಾಗಗಳು", labour: "ಕೂಲಿ", gst: "{tax} ({p}%)", grand_total: "ಒಟ್ಟು ಪಾವತಿ",
   recall: "ರಿಕಾಲ್ · ಉಚಿತ",
   ack: "ಇದು ಪರೀಕ್ಷಿಸಿದ {kind} ಭಾಗ{grade}, {n} ತಿಂಗಳ ಲಿಖಿತ ವಾರಂಟಿಯೊಂದಿಗೆ ಎಂದು ನನಗೆ ಅರ್ಥವಾಗಿದೆ.",
   ack_needed: "ಮುಂದುವರಿಯಲು ಪ್ರತಿಯೊಂದು ಬಳಸಿದ ಭಾಗದ ಬಾಕ್ಸ್ ಟಿಕ್ ಮಾಡಿ.",
 };
 
-const PARTS: Record<string, { hi: string; kn: string }> = {
-  "Alternator": { hi: "अल्टरनेटर", kn: "ಆಲ್ಟರ್ನೇಟರ್" },
-  "Starter motor": { hi: "स्टार्टर मोटर", kn: "ಸ್ಟಾರ್ಟರ್ ಮೋಟಾರ್" },
-  "AC compressor": { hi: "AC कंप्रेसर", kn: "AC ಕಂಪ್ರೆಸರ್" },
-  "Radiator": { hi: "रेडिएटर", kn: "ರೇಡಿಯೇಟರ್" },
-  "Water pump": { hi: "वॉटर पंप", kn: "ವಾಟರ್ ಪಂಪ್" },
-  "Turbocharger": { hi: "टर्बोचार्जर", kn: "ಟರ್ಬೋಚಾರ್ಜರ್" },
-  "Fuel injector": { hi: "फ़्यूल इंजेक्टर", kn: "ಇಂಧನ ಇಂಜೆಕ್ಟರ್" },
-  "Manual gearbox": { hi: "मैनुअल गियरबॉक्स", kn: "ಮ್ಯಾನುಯಲ್ ಗಿಯರ್‌ಬಾಕ್ಸ್" },
-  "Engine control unit (ECU)": { hi: "इंजन कंट्रोल यूनिट (ECU)", kn: "ಎಂಜಿನ್ ಕಂಟ್ರೋಲ್ ಯೂನಿಟ್ (ECU)" },
-  "Infotainment head unit": { hi: "इंफ़ोटेनमेंट स्क्रीन", kn: "ಇನ್ಫೋಟೈನ್‌ಮೆಂಟ್ ಸ್ಕ್ರೀನ್" },
-  "Instrument cluster": { hi: "इंस्ट्रूमेंट क्लस्टर", kn: "ಇನ್‌ಸ್ಟ್ರುಮೆಂಟ್ ಕ್ಲಸ್ಟರ್" },
-  "Power window motor": { hi: "पावर विंडो मोटर", kn: "ಪವರ್ ವಿಂಡೋ ಮೋಟಾರ್" },
-  "Wiper motor": { hi: "वाइपर मोटर", kn: "ವೈಪರ್ ಮೋಟಾರ್" },
-  "Headlamp assembly": { hi: "हेडलैंप", kn: "ಹೆಡ್‌ಲ್ಯಾಂಪ್" },
-  "Side mirror assembly": { hi: "साइड मिरर", kn: "ಸೈಡ್ ಮಿರರ್" },
-  "Front bumper": { hi: "आगे का बंपर", kn: "ಮುಂಭಾಗದ ಬಂಪರ್" },
-  "Front door panel": { hi: "आगे का दरवाज़ा पैनल", kn: "ಮುಂಭಾಗದ ಬಾಗಿಲು ಪ್ಯಾನೆಲ್" },
-  "Brake pads (front set)": { hi: "ब्रेक पैड (आगे का सेट)", kn: "ಬ್ರೇಕ್ ಪ್ಯಾಡ್ (ಮುಂಭಾಗ)" },
-  "Brake disc (front)": { hi: "ब्रेक डिस्क (आगे)", kn: "ಬ್ರೇಕ್ ಡಿಸ್ಕ್ (ಮುಂಭಾಗ)" },
-  "Steering rack": { hi: "स्टीयरिंग रैक", kn: "ಸ್ಟೀರಿಂಗ್ ರ್ಯಾಕ್" },
-  "Driver airbag module": { hi: "ड्राइवर एयरबैग", kn: "ಚಾಲಕ ಏರ್‌ಬ್ಯಾಗ್" },
-  "Shock absorber (front)": { hi: "शॉक एब्ज़ॉर्बर (आगे)", kn: "ಶಾಕ್ ಅಬ್ಸಾರ್ಬರ್ (ಮುಂಭಾಗ)" },
+const es: Dict = {
+  hi: "Hola {name} 👋",
+  estimate: "Presupuesto de su {vehicle} · {ro}",
+  thanks: "¡Gracias, {name}!",
+  request: "Solicitud {ro} · {vehicle}",
+  preparing: "Su asesor está preparando el presupuesto",
+  checking: "Estamos revisando piezas nuevas, remanufacturadas y recicladas en las {n} tiendas del grupo. Esta página se actualiza sola y también le enviaremos un mensaje.",
+  told_us: "Nos dijo",
+  likely: "Piezas probables a revisar",
+  tech_confirms: "Un técnico lo confirma antes de cotizar.",
+  tech_inspect: "Un técnico revisará su auto para encontrar la causa.",
+  earn_toward: "Elija piezas más ecológicas y gane puntos para: {reward}",
+  points: "{n} Puntos Verdes",
+  earned: "+{n} Puntos Verdes",
+  avoided: "Con esta reparación evitó ≈{kg} kg de CO₂. ¡Gracias!",
+  confirmed: "Confirmado. Su asesor ya tiene sus elecciones y el trabajo está programado.",
+  covered: "Cubierto",
+  safety: "Pieza de seguridad",
+  warranty_part: "{zero} · pieza aprobada por la garantía",
+  new_part: "Pieza nueva · {price}",
+  options: "Su {part}: {n} opciones",
+  new: "Nueva", remanufactured: "Remanufacturada", recycled: "Reciclada", warranty: "Pieza de garantía",
+  grade: "grado {g}",
+  ready0: "Lista hoy", ready1: "Lista mañana", readyN: "Lista en {n} días",
+  warranty_m: "garantía de {n} meses",
+  co2_saved: "≈{kg} kg de CO₂ ahorrados",
+  recommended_saves: "Recomendada · ahorra {amt}",
+  recommended: "Recomendada",
+  plus_points: "+{n} Puntos Verdes",
+  photo: "Foto de la pieza real.",
+  photo_default: "Revisada y clasificada antes de entrar al inventario.",
+  why: "Por qué:",
+  total: "Total de piezas",
+  confirm: "Confirmar mis elecciones",
+  confirming: "Confirmando…",
+  next_reward: "{a} / {b} para su próxima recompensa",
+  unlocked: "¡{n} recompensa(s) desbloqueada(s)!",
+  footer: "Las piezas recicladas y remanufacturadas están probadas y tienen garantía por escrito. Las piezas de seguridad siempre son nuevas.",
+  inspected: "Revisada por un técnico",
+  loading: "Cargando su presupuesto…",
+  language: "Idioma",
+  parts: "Piezas", labour: "Mano de obra", gst: "Impuesto ({p}%)", grand_total: "Total a pagar",
+  recall: "Llamado a revisión · gratis",
+  ack: "Entiendo que es una pieza {kind} probada{grade} con garantía por escrito de {n} meses.",
+  ack_needed: "Marque la casilla de cada pieza usada para continuar.",
 };
 
-const DICTS: Record<Lang, Dict> = { en, hi, kn };
+const PARTS: Record<string, { hi: string; kn: string; es?: string }> = {
+  "Alternator": { hi: "अल्टरनेटर", kn: "ಆಲ್ಟರ್ನೇಟರ್" , es: "alternador" },
+  "Starter motor": { hi: "स्टार्टर मोटर", kn: "ಸ್ಟಾರ್ಟರ್ ಮೋಟಾರ್" , es: "motor de arranque" },
+  "AC compressor": { hi: "AC कंप्रेसर", kn: "AC ಕಂಪ್ರೆಸರ್" , es: "compresor de A/C" },
+  "Radiator": { hi: "रेडिएटर", kn: "ರೇಡಿಯೇಟರ್" , es: "radiador" },
+  "Water pump": { hi: "वॉटर पंप", kn: "ವಾಟರ್ ಪಂಪ್" , es: "bomba de agua" },
+  "Turbocharger": { hi: "टर्बोचार्जर", kn: "ಟರ್ಬೋಚಾರ್ಜರ್" , es: "turbocompresor" },
+  "Fuel injector": { hi: "फ़्यूल इंजेक्टर", kn: "ಇಂಧನ ಇಂಜೆಕ್ಟರ್" , es: "inyector de combustible" },
+  "Manual gearbox": { hi: "मैनुअल गियरबॉक्स", kn: "ಮ್ಯಾನುಯಲ್ ಗಿಯರ್‌ಬಾಕ್ಸ್" , es: "caja de cambios manual" },
+  "Engine control unit (ECU)": { hi: "इंजन कंट्रोल यूनिट (ECU)", kn: "ಎಂಜಿನ್ ಕಂಟ್ರೋಲ್ ಯೂನಿಟ್ (ECU)" , es: "unidad de control del motor (ECU)" },
+  "Infotainment head unit": { hi: "इंफ़ोटेनमेंट स्क्रीन", kn: "ಇನ್ಫೋಟೈನ್‌ಮೆಂಟ್ ಸ್ಕ್ರೀನ್" , es: "pantalla de infoentretenimiento" },
+  "Instrument cluster": { hi: "इंस्ट्रूमेंट क्लस्टर", kn: "ಇನ್‌ಸ್ಟ್ರುಮೆಂಟ್ ಕ್ಲಸ್ಟರ್" , es: "tablero de instrumentos" },
+  "Power window motor": { hi: "पावर विंडो मोटर", kn: "ಪವರ್ ವಿಂಡೋ ಮೋಟಾರ್" , es: "motor del elevalunas" },
+  "Wiper motor": { hi: "वाइपर मोटर", kn: "ವೈಪರ್ ಮೋಟಾರ್" , es: "motor del limpiaparabrisas" },
+  "Headlamp assembly": { hi: "हेडलैंप", kn: "ಹೆಡ್‌ಲ್ಯಾಂಪ್" , es: "faro delantero" },
+  "Side mirror assembly": { hi: "साइड मिरर", kn: "ಸೈಡ್ ಮಿರರ್" , es: "espejo lateral" },
+  "Front bumper": { hi: "आगे का बंपर", kn: "ಮುಂಭಾಗದ ಬಂಪರ್" , es: "defensa delantera" },
+  "Front door panel": { hi: "आगे का दरवाज़ा पैनल", kn: "ಮುಂಭಾಗದ ಬಾಗಿಲು ಪ್ಯಾನೆಲ್" , es: "panel de puerta delantera" },
+  "Brake pads (front set)": { hi: "ब्रेक पैड (आगे का सेट)", kn: "ಬ್ರೇಕ್ ಪ್ಯಾಡ್ (ಮುಂಭಾಗ)" , es: "pastillas de freno (delanteras)" },
+  "Brake disc (front)": { hi: "ब्रेक डिस्क (आगे)", kn: "ಬ್ರೇಕ್ ಡಿಸ್ಕ್ (ಮುಂಭಾಗ)" , es: "disco de freno (delantero)" },
+  "Steering rack": { hi: "स्टीयरिंग रैक", kn: "ಸ್ಟೀರಿಂಗ್ ರ್ಯಾಕ್" , es: "cremallera de dirección" },
+  "Driver airbag module": { hi: "ड्राइवर एयरबैग", kn: "ಚಾಲಕ ಏರ್‌ಬ್ಯಾಗ್" , es: "bolsa de aire del conductor" },
+  "Shock absorber (front)": { hi: "शॉक एब्ज़ॉर्बर (आगे)", kn: "ಶಾಕ್ ಅಬ್ಸಾರ್ಬರ್ (ಮುಂಭಾಗ)" , es: "amortiguador (delantero)" },
+};
+
+const DICTS: Record<Lang, Dict> = { en, hi, kn, es };
 
 export function t(lang: Lang, key: string, vars: Record<string, string | number> = {}): string {
   let s = DICTS[lang][key] ?? en[key] ?? key;
@@ -181,5 +228,5 @@ export function t(lang: Lang, key: string, vars: Record<string, string | number>
 
 export function partName(lang: Lang, name: string): string {
   if (lang === "en") return name;
-  return PARTS[name]?.[lang] ?? name;
+  return (PARTS[name] as Record<string, string | undefined> | undefined)?.[lang] ?? name;
 }

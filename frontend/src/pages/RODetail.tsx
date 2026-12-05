@@ -5,7 +5,7 @@ import {
   Truck, Leaf, Clock, IndianRupee, ShieldCheck, Lock, Eye, ExternalLink, RefreshCw, Trash2, Plus, Smartphone, Mic, Wrench,
 } from "lucide-react";
 import { api, can, type Line, type Option, type Part, type RO } from "../api";
-import { AiBadge, DecisionChip, KindBadge, StatusPill, inr, ready, Spinner, kindLabel } from "../ui";
+import { AiBadge, DecisionChip, KindBadge, StatusPill, inr, ready, Spinner, kindLabel, dist, odo, region, presenterMode } from "../ui";
 
 const STEPS = [
   { icon: Search, label: "Stock search", sub: "all rooftops" },
@@ -16,9 +16,10 @@ const STEPS = [
 
 const FEATURE_COLORS: Record<string, string> = {
   price: "bg-mint-500", wait: "bg-sky-400", co2: "bg-emerald-300", warranty: "bg-violet-400", car_age_fit: "bg-amber-400",
+  source: "bg-pink-400",
 };
 const FEATURE_LABEL: Record<string, string> = {
-  price: "Price", wait: "Wait", co2: "CO₂", warranty: "Warranty", car_age_fit: "Car-age fit",
+  price: "Price", wait: "Wait", co2: "CO₂", warranty: "Warranty", car_age_fit: "Car-age fit", source: "Reman-first bonus",
 };
 
 export default function RODetail() {
@@ -126,7 +127,7 @@ export default function RODetail() {
   const v = ro.vehicle;
   const ctx = v.context;
   const locked = ro.status === "awaiting_customer" || ro.status === "customer_approved";
-  const techPending = ro.lines.filter((l) => l.tech_status !== "confirmed").length;
+  const techPending = presenterMode() ? 0 : ro.lines.filter((l) => l.tech_status !== "confirmed").length;
   const missingReason = ro.lines.some((l) => {
     const rec = l.recommendation?.payload.recommended_id;
     return rec && sel[l.id] && sel[l.id] !== rec && !(reasons[l.id] || "").trim();
@@ -145,13 +146,16 @@ export default function RODetail() {
           </div>
           <div className="mt-1 text-lg text-slate-200">{v.year} {v.make_model} <span className="text-slate-500">· {v.body}</span></div>
           <div className="mt-2 flex flex-wrap gap-2 text-xs">
-            <span className="chip bg-ink-800 text-slate-300">{v.km.toLocaleString("en-IN")} km</span>
+            <span className="chip bg-ink-800 text-slate-300">{odo(v.km)}</span>
             <span className="chip bg-ink-800 text-slate-300">{ctx.age_years.toFixed(1)} yrs old</span>
             <span className={`chip ${ctx.factory_warranty_active ? "bg-violet-900/70 text-violet-200" : "bg-ink-800 text-slate-400"}`}>
               Factory warranty {ctx.factory_warranty_active ? `active → ${ctx.factory_warranty_until}` : "over"}
             </span>
             <span className={`chip ${ctx.ext_warranty_active ? "bg-violet-900/70 text-violet-200" : "bg-ink-800 text-slate-400"}`}>
               Extended warranty {ctx.ext_warranty_active ? `active (${ctx.ext_warranty_categories.join(", ")})` : "none"}
+            </span>
+            <span className="chip bg-mint-500/15 text-mint-200" title="Safety, warranty and recall work always uses genuine new parts; carmaker-remanufactured parts come first">
+              ✓ Carmaker-safe: safety, warranty & recall work stays genuine
             </span>
           </div>
           <div className="mt-2 text-sm text-slate-400">“{ro.complaint}”</div>
@@ -202,7 +206,7 @@ export default function RODetail() {
       {analysed && !running && (
         <div className="grid gap-6 xl:grid-cols-[1fr_380px]">
           <div className="space-y-4">
-            {!locked && <TechSummary ro={ro} onRo={setRo} />}
+            {!locked && !presenterMode() && <TechSummary ro={ro} onRo={setRo} />}
             {ro.lines.map((l) => (
               <LineCard key={l.id} line={l} roId={ro.id} onRo={setRo} selected={sel[l.id]} locked={locked}
                 onSelect={(oid) => setSel({ ...sel, [l.id]: oid })}
@@ -221,7 +225,7 @@ export default function RODetail() {
                 <div className="label">Estimate for the customer</div>
                 <div className="mt-3 space-y-1.5 text-sm">
                   <Row k="Parts" v={inr(totals.pay)} />
-                  <Row k={`Labour (₹${totals.b.labour_rate_inr_per_hour}/hr)`} v={inr(totals.labour)} />
+                  <Row k={`Labour (${inr(totals.b.labour_rate_inr_per_hour)}/hr)`} v={inr(totals.labour)} />
                   <Row k={`GST (${totals.b.gst_parts_pct}%)`} v={inr(totals.gst)} />
                   <div className="border-t border-ink-700 pt-1.5"><Row k="Customer pays" v={inr(totals.total)} big /></div>
                   <Row k="Saved vs all-new" v={inr(totals.saved)} accent />
@@ -236,7 +240,7 @@ export default function RODetail() {
                     <Row k="Idle stock turned into cash" v={inr(totals.cash)} accent />
                   </div>
                   <div className="mt-1.5 text-[11px] text-slate-500">
-                    {totals.margin >= totals.newMargin ? "Same or better margin than selling all-new, " : `₹${(totals.newMargin - totals.margin).toLocaleString("en-IN")} less margin, `}
+                    {totals.margin >= totals.newMargin ? "Same or better margin than selling all-new, " : `${region().symbol}${(totals.newMargin - totals.margin).toLocaleString("en-IN")} less margin, `}
                     plus cash back from parts that weren't selling. Margins are set in rules.yaml.
                   </div>
                 </div>
@@ -395,7 +399,7 @@ function LineEditor({ ro, onChange }: { ro: RO; onChange: (r: RO) => void }) {
         <div className="mt-3 grid gap-2 rounded-xl border border-ink-700 p-3 sm:grid-cols-[1fr_150px_130px_auto]">
           <input className="input" placeholder="Part name, e.g. Fog lamp" value={np.name} onChange={(e) => setNp({ ...np, name: e.target.value })} />
           <select className="input" value={np.category} onChange={(e) => setNp({ ...np, category: e.target.value })}>{CATEGORIES.map((c) => <option key={c}>{c}</option>)}</select>
-          <input className="input" type="number" placeholder="New price ₹" value={np.new_price || ""} onChange={(e) => setNp({ ...np, new_price: +e.target.value })} />
+          <input className="input" type="number" placeholder={`New price ${region().symbol}`} value={np.new_price || ""} onChange={(e) => setNp({ ...np, new_price: +e.target.value })} />
           <button disabled={busy || np.name.trim().length < 2 || np.new_price <= 0} className="btn-primary" onClick={addCustom}>Add</button>
           <div className="text-xs text-slate-500 sm:col-span-4">Safety rules apply by category. CO₂ is estimated from price until an LCA figure exists.</div>
         </div>
@@ -456,7 +460,7 @@ function LineCard({ line, roId, onRo, selected, locked, onSelect, reason, onReas
         {p.decision === "RECYCLED_RECOMMENDED" && (
           <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
             <Impact icon={IndianRupee} label="Saves" v={inr(p.savings_inr)} />
-            <Impact icon={Leaf} label="CO₂ avoided" v={`≈${p.co2_saved_kg} kg`} />
+            <Impact icon={Leaf} label="CO₂ avoided" v={p.co2_saved_range ? `${p.co2_saved_range[0]}–${p.co2_saved_range[1]} kg` : `≈${p.co2_saved_kg} kg`} />
             <Impact icon={Clock} label="Wait saved" v={`${p.wait_days_saved} day${p.wait_days_saved === 1 ? "" : "s"}`} />
             <Impact icon={ShieldCheck} label="Green Points" v={`+${p.green_points}`} />
           </div>
@@ -490,7 +494,7 @@ function LineCard({ line, roId, onRo, selected, locked, onSelect, reason, onReas
           </div>
           <div className="mb-2 flex flex-wrap gap-3 text-[11px] text-slate-400">
             {Object.keys(FEATURE_COLORS).map((f) => (
-              <span key={f} className="flex items-center gap-1"><span className={`h-2 w-2 rounded-full ${FEATURE_COLORS[f]}`} />{FEATURE_LABEL[f]} {Math.round((p.weights[f] ?? 0) * 100)}%</span>
+              <span key={f} className="flex items-center gap-1"><span className={`h-2 w-2 rounded-full ${FEATURE_COLORS[f]}`} />{FEATURE_LABEL[f]}{f === "source" ? " (carmaker reman first)" : ` ${Math.round((p.weights[f] ?? 0) * 100)}%`}</span>
             ))}
           </div>
           <div className="space-y-2">
@@ -503,7 +507,7 @@ function LineCard({ line, roId, onRo, selected, locked, onSelect, reason, onReas
         </div>
       )}
 
-      <TechBlock line={line} roId={roId} onRo={onRo} locked={locked} greenPick={!fixed && !!p.options.find((o) => o.id === (selected ?? p.recommended_id) && o.condition !== "new")} />
+      {!presenterMode() && <TechBlock line={line} roId={roId} onRo={onRo} locked={locked} greenPick={!fixed && !!p.options.find((o) => o.id === (selected ?? p.recommended_id) && o.condition !== "new")} />}
       {overridden && !locked && (
         <div className="border-t border-amber-500/30 bg-amber-500/10 p-4">
           <div className="mb-1 text-xs font-semibold text-amber-200">You're overriding the recommendation. Why?</div>
@@ -533,6 +537,7 @@ function OptionRow({ o, selected, disabled, onSelect }: { o: Option; selected: b
         <input type="radio" className="accent-mint-500" checked={selected} disabled={disabled} onChange={onSelect} />
         <KindBadge k={o.kind} grade={o.grade} />
         {o.recommended && <span className="chip bg-mint-500 text-ink-950">PartWise pick</span>}
+        {o.supply_tier && o.eligible && <span className="chip bg-ink-700 text-slate-300">{o.supply_tier}</span>}
         {o.photo && (
           <a href={o.photo} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} title={o.ai_graded?.summary || "Photo of this exact part"}>
             <img src={o.photo} alt="Part photo" className="h-9 w-9 rounded-lg border border-ink-600 object-cover" loading="lazy" />
@@ -540,12 +545,12 @@ function OptionRow({ o, selected, disabled, onSelect }: { o: Option; selected: b
         )}
         {o.ai_graded && <span className="chip bg-sky-400/15 text-sky-200" title={o.ai_graded.summary}>📷 AI-graded {o.ai_graded.ai_grade}</span>}
         {o.supplier_kind && <span className={`chip ${o.supplier_kind === "oem" ? "bg-violet-400/20 text-violet-200" : "bg-amber-400/15 text-amber-200"}`}>{o.supplier_kind === "oem" ? "CARMAKER EXCHANGE" : "MARKETPLACE"}</span>}
-        <span className="text-sm text-slate-300">{o.rooftop}{o.distance_km > 0 ? ` · ${Math.round(o.distance_km)} km` : o.rooftop_id ? " · this store" : ""}</span>
-        <span className="ml-auto text-sm font-bold">{o.kind === "warranty" ? <>₹0 <span className="text-xs font-normal text-slate-500 line-through">{inr(o.list_price ?? 0)}</span></> : inr(o.price)}</span>
+        <span className="text-sm text-slate-300">{o.rooftop}{o.distance_km > 0 ? ` · ${dist(o.distance_km)}` : o.rooftop_id ? " · this store" : ""}</span>
+        <span className="ml-auto text-sm font-bold">{o.kind === "warranty" ? <>{inr(0)} <span className="text-xs font-normal text-slate-500 line-through">{inr(o.list_price ?? 0)}</span></> : inr(o.price)}</span>
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 pl-7 text-xs text-slate-400">
         <span>{ready(o.wait_days)}</span>
-        <span>{o.co2_kg.toFixed(1)} kg CO₂</span>
+        <span title="Estimate range from rules.yaml">{o.co2_range && o.condition !== "new" ? `${o.co2_range[0]}–${o.co2_range[1]}` : o.co2_kg.toFixed(1)} kg CO₂</span>
         <span>{o.warranty_months}-mo warranty</span>
         {o.dealer_margin !== undefined && o.kind !== "warranty" && <span className="text-slate-300">dealer margin {inr(o.dealer_margin)}</span>}
         {o.days_in_stock > 365 && <span className="text-amber-300">idle {Math.round(o.days_in_stock / 30)} months</span>}

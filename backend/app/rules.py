@@ -56,6 +56,9 @@ class Scoring(BaseModel):
 class Co2(BaseModel):
     remanufactured_factor: float = Field(gt=0, le=1)
     recycled_factor: float = Field(gt=0, le=1)
+    # Uncertainty band for the factors above (low, high): reported as a range, never a single "exact" number.
+    remanufactured_range: list[float] = [0.10, 0.35]
+    recycled_range: list[float] = [0.03, 0.15]
     transport_kg_per_km: float = Field(ge=0)
     oem_logistics_kg: float = Field(ge=0)
 
@@ -80,6 +83,33 @@ class Marketplace(BaseModel):
 
 class Workflow(BaseModel):
     require_technician_check: bool = True
+
+
+class Region(BaseModel):
+    code: str = "IN"
+    name: str = "India"
+    dealer_group: str = "Apex Motors Group"
+    currency: str = "INR"
+    symbol: str = "₹"
+    locale: str = "en-IN"
+    tax_label: str = "GST"
+    distance_unit: Literal["km", "mi"] = "km"
+    languages: list[str] = ["en", "hi", "kn"]
+    reporting: str = "SEBI BRSR (Principle 6: Environment)"
+    subscription_per_rooftop_month: int = 15000
+    phone_prefix: str = "+91"
+    example_car: str = "Hyundai i20"
+
+
+class Supply(BaseModel):
+    """Remanufactured-first: extra score points (0-100 scale) by where a used part comes from."""
+    oem_reman_bonus: float = Field(default=6, ge=0, le=30)   # carmaker exchange / reman programme
+    reman_bonus: float = Field(default=3, ge=0, le=30)       # other remanufacturers
+
+
+class OemPolicy(BaseModel):
+    """Carmaker relationships: for these makes only carmaker-remanufactured parts may replace new."""
+    genuine_only_makes: list[str] = []
 
 
 class Dealer(BaseModel):
@@ -111,6 +141,9 @@ class RuleSet(BaseModel):
     workflow: Workflow = Workflow()
     dealer: Dealer = Dealer()
     billing: Billing = Billing()
+    region: Region = Region()
+    supply: Supply = Supply()
+    oem_policy: OemPolicy = OemPolicy()
 
 
 def parse_rules(text: str) -> RuleSet:
@@ -120,8 +153,9 @@ def parse_rules(text: str) -> RuleSet:
     return RuleSet.model_validate(data)
 
 
-def default_rules_text() -> str:
-    with open(DEFAULT_RULES_PATH, encoding="utf-8") as f:
+def default_rules_text(region: str = "IN") -> str:
+    path = DEFAULT_RULES_PATH if region == "IN" else os.path.join(os.path.dirname(DEFAULT_RULES_PATH), f"default_{region.lower()}.yaml")
+    with open(path, encoding="utf-8") as f:
         return f.read()
 
 

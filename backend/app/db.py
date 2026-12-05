@@ -94,6 +94,10 @@ CREATE TABLE IF NOT EXISTS users (
   username TEXT PRIMARY KEY, name TEXT, role TEXT, salt TEXT, pw_hash TEXT
 );
 CREATE TABLE IF NOT EXISTS app_settings (key TEXT PRIMARY KEY, value TEXT);
+CREATE TABLE IF NOT EXISTS survey_responses (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT, role TEXT, region TEXT, accept_reman TEXT,
+  accept_recycled TEXT, discount_needed INTEGER, min_warranty_months INTEGER, top_factor TEXT, comment TEXT
+);
 CREATE TABLE IF NOT EXISTS recalls (
   id TEXT PRIMARY KEY, make_model TEXT, year_from INTEGER, year_to INTEGER, part_id TEXT, title TEXT, remedy TEXT
 );

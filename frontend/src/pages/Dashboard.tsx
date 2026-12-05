@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis, Line, ComposedChart } from "recharts";
 import { Download, Building2 } from "lucide-react";
 import { api } from "../api";
-import { Stat, inr, inrShort, kg } from "../ui";
+import { Stat, inr, inrShort, kg, num, region } from "../ui";
 
 interface Dash {
   days: number;
@@ -15,6 +15,12 @@ interface Dash {
   recent: { ro_id: string; part_name: string; chosen_condition: string; savings_inr: number; co2_saved_kg: number; created_at: string }[];
 }
 
+interface Survey {
+  n: number; accept_reman: Record<string, number>; accept_recycled: Record<string, number>;
+  median_discount_needed: number | null; median_warranty_months: number | null;
+  top_factor: Record<string, number>; by_role: Record<string, number>; comments: { role: string; comment: string }[];
+}
+
 const tip = { contentStyle: { background: "#13201c", border: "1px solid #2e463d", borderRadius: 12, fontSize: 12 }, labelStyle: { color: "#cbd5e1" } };
 const MIX_LABEL: Record<string, string> = { NEW_ONLY: "Safety: new only", WARRANTY: "Warranty covered", RECYCLED_RECOMMENDED: "Recycled recommended", NEW_RECOMMENDED: "New recommended" };
 const MIX_COLOR: Record<string, string> = { NEW_ONLY: "bg-sky-400", WARRANTY: "bg-violet-400", RECYCLED_RECOMMENDED: "bg-mint-500", NEW_RECOMMENDED: "bg-slate-400" };
@@ -22,6 +28,8 @@ const MIX_COLOR: Record<string, string> = { NEW_ONLY: "bg-sky-400", WARRANTY: "b
 export default function Dashboard() {
   const [d, setD] = useState<Dash | null>(null);
   const [days, setDays] = useState(90);
+  const [sv, setSv] = useState<Survey | null>(null);
+  useEffect(() => { api.get<Survey>("/api/survey/summary").then(setSv).catch(() => {}); }, []);
   useEffect(() => { api.get<Dash>(`/api/dashboard?days=${days}`).then(setD); }, [days]);
   if (!d) return <div className="text-slate-400">Loading…</div>;
   const k = d.kpis;
@@ -41,9 +49,9 @@ export default function Dashboard() {
     <div className="fade-in space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <div className="label">Apex Motors Group · pilot metrics</div>
+          <div className="label">{region().dealer_group} · pilot metrics</div>
           <h1 className="mt-1 text-3xl font-extrabold">Impact dashboard</h1>
-          <p className="mt-1 text-slate-400">The four pilot measures: recycled uptake, ₹ saved per RO, wait days avoided, kg CO₂ avoided.</p>
+          <p className="mt-1 text-slate-400">The four pilot measures: recycled uptake, {region().symbol} saved per RO, wait days avoided, kg CO₂ avoided.</p>
         </div>
         <div className="flex gap-2">
           {[30, 90].map((n) => (
@@ -54,7 +62,7 @@ export default function Dashboard() {
       </div>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="CO₂ avoided" value={kg(k.co2_saved_kg)} sub={`≈ ${trees.toLocaleString("en-IN")} trees' yearly absorption`} accent />
+        <Stat label="CO₂ avoided" value={kg(k.co2_saved_kg)} sub={`≈ ${num(trees)} trees' yearly absorption`} accent />
         <Stat label="Customer savings" value={inrShort(k.customer_savings_inr)} sub={`${inr(k.savings_per_ro_line)} avg per green part`} accent />
         <Stat label="Recycled uptake" value={`${Math.round(k.recycled_uptake * 100)}%`} sub="when a safe alternative existed" />
         <Stat label="Wait days avoided" value={k.wait_days_avoided.toFixed(0)} sub={`${k.green_parts_fitted} green parts fitted`} />
@@ -69,6 +77,28 @@ export default function Dashboard() {
           <Stat label="Customers kept" value={`${k.green_parts_fitted}`} sub="jobs that would often go to a local garage on price" />
         </div>
         <div className="mt-2 text-[11px] text-slate-500">Green parts earn a higher margin percentage (cheap salvage or exchange cost) on a lower price, and they release cash tied up in old stock. Margin assumptions are set in rules.yaml (dealer section).</div>
+      </div>
+
+      <div className="card p-5">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div className="font-bold">Real evidence: validation survey {sv ? <span className="text-sm font-normal text-slate-400">· {sv.n} real responses (not simulated)</span> : null}</div>
+          <a href="/survey" target="_blank" className="btn-ghost text-xs">Open survey to share ↗</a>
+        </div>
+        {!sv || sv.n === 0 ? (
+          <div className="text-sm text-slate-400">No answers yet. Share <code className="text-mint-300">{location.origin}/survey</code> with service advisors, parts managers and car owners: it takes a minute, and the results appear here.</div>
+        ) : (
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <Stat label="Would accept remanufactured" value={`${Math.round((sv.accept_reman.yes + sv.accept_reman.maybe) * 100)}%`} sub={`${Math.round(sv.accept_reman.yes * 100)}% yes · ${Math.round(sv.accept_reman.maybe * 100)}% maybe`} accent />
+            <Stat label="Would accept tested recycled" value={`${Math.round((sv.accept_recycled.yes + sv.accept_recycled.maybe) * 100)}%`} sub={`${Math.round(sv.accept_recycled.yes * 100)}% yes`} />
+            <Stat label="Discount needed (median)" value={`${sv.median_discount_needed ?? "—"}%`} sub={`min. warranty ${sv.median_warranty_months ?? "—"} months`} />
+            <Stat label="Matters most" value={Object.entries(sv.top_factor).sort((a, b) => b[1] - a[1])[0]?.[0] ?? "—"} sub={Object.entries(sv.by_role).map(([r, n]) => `${n} ${r}`).join(" · ")} />
+          </div>
+        )}
+        {sv && sv.comments.length > 0 && (
+          <div className="mt-3 grid gap-2 md:grid-cols-2">{sv.comments.slice(0, 4).map((c, i) => (
+            <div key={i} className="rounded-xl bg-ink-850 p-3 text-sm text-slate-300">“{c.comment}” <span className="text-xs text-slate-500">· {c.role}</span></div>
+          ))}</div>
+        )}
       </div>
 
       <div className="grid gap-4 lg:grid-cols-3">
@@ -107,7 +137,7 @@ export default function Dashboard() {
             ))}
           </div>
           <div className="mt-5 rounded-xl bg-ink-850 p-3 text-xs text-slate-400">
-            {k.lines_analyzed.toLocaleString("en-IN")} part lines analysed. Safety rules fired on every brake, steering, airbag and suspension line.
+            {num(k.lines_analyzed)} part lines analysed. Safety rules fired on every brake, steering, airbag and suspension line.
           </div>
         </div>
       </div>

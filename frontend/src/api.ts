@@ -26,6 +26,8 @@ export interface Option {
   recommended: boolean;
   list_price?: number;
   supplier_id?: string;
+  co2_range?: [number, number];
+  supply_tier?: string;
   dealer_margin?: number;
   dealer_margin_pct?: number;
   cash_released?: number;
@@ -52,6 +54,7 @@ export interface Payload {
   rules_version: number;
   blocked_alternatives: number;
   recall?: { id: string; title: string; remedy: string } | null;
+  co2_saved_range?: [number, number];
   labour_hours?: number;
   labour_inr?: number;
   dealer?: { pick_margin: number; new_margin: number; margin_delta: number; cash_released: number };
@@ -148,6 +151,8 @@ export interface Meta {
   twilio: boolean;
   voice: boolean;
   vision: boolean;
+  presenter?: boolean;
+  region?: import("./ui").RegionCfg;
 }
 
 export class ApiError extends Error {}

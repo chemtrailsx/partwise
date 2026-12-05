@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { ScrollText } from "lucide-react";
 import { api } from "../api";
+import { inr } from "../ui";
 
 interface Ev { id: number; ts: string; ro_id: string | null; actor: string; event: string; detail: Record<string, any> }
 
@@ -27,9 +28,9 @@ function summary(e: Ev): string {
     case "EXPLANATION_GENERATED": return `line ${d.line} · mode ${d.mode} · PII sent to LLM: ${d.llm_input_has_pii ? "yes" : "none"}`;
     case "ADVISOR_APPROVED": return `${d.part} → ${d.option}`;
     case "ADVISOR_OVERRIDE": return `${d.part}: picked ${d.option} over ${d.recommended}. Reason: “${d.reason}”`;
-    case "CUSTOMER_CHOSE": return `${d.part} → ${d.type} (saves ₹${d.savings_inr.toLocaleString("en-IN")}, ${d.co2_saved_kg} kg CO₂)`;
-    case "TRANSFER_REQUESTED": return `${d.part}: ${d.from} → ${d.to}, fee ₹${d.fee}`;
-    case "ARC_WRITEBACK": return `${d.endpoint} · ${d.part_source} · ₹${d.price.toLocaleString("en-IN")}`;
+    case "CUSTOMER_CHOSE": return `${d.part} → ${d.type} (saves ${inr(d.savings_inr)}, ${d.co2_saved_kg} kg CO₂)`;
+    case "TRANSFER_REQUESTED": return `${d.part}: ${d.from} → ${d.to}, fee ${inr(d.fee)}`;
+    case "ARC_WRITEBACK": return `${d.endpoint} · ${d.part_source} · ${inr(d.price)}`;
     case "POINTS_AWARDED": return `+${d.points} points for ${d.co2_kg} kg CO₂ avoided`;
     default: return JSON.stringify(d);
   }

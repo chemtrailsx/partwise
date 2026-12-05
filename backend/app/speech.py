@@ -66,7 +66,7 @@ def transcribe(audio: bytes, content_type: str) -> dict:
         raise SpeechError("recording is too short")
     if len(audio) > MAX_BYTES:
         raise SpeechError("recording is too long; keep it under about 2 minutes")
-    prompt = "Car service booking in India. Customer describes a car problem: AC, brakes, battery, starter, headlight, clutch, gearbox."
+    prompt = "Car service booking. Customer describes a car problem: AC, brakes, battery, starter, headlight, clutch, gearbox."
     t = _call("/audio/transcriptions",
               {"model": "whisper-large-v3-turbo", "response_format": "verbose_json", "temperature": "0", "prompt": prompt},
               audio, content_type)

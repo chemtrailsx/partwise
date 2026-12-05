@@ -58,6 +58,19 @@ All demo accounts use the password `partwise`. Set `DEMO_PASSWORD` (and optional
 
 `pip install -r backend/requirements-dev.txt && python -m pytest backend/tests` runs 18 tests (safety, warranty, recall, eligibility, money, AI guards, access control, the full customer journey). GitHub Actions runs them and the frontend build on every push.
 
+## Answers to the judges' hardest questions (built into the prototype)
+
+| Question | Where it's answered |
+|---|---|
+| "Tekion's dealers are mostly in North America." | **Reset demo data as → US**: a fictional Dallas–Fort Worth dealer group with $, sales tax, miles, US car models, English/Spanish customer pages and US disclosure framing. **India** switches back. Both are just `rules.yaml` regions. |
+| "Franchise dealers don't stock salvage." | **Remanufactured first**: carmaker reman programmes get the biggest score bonus, other remanufacturers next, tested recycled last (`supply` in rules). Each option shows its supply tier. |
+| "Carmakers won't like non-genuine parts." | Safety, warranty and recall work is always genuine-new (badge on every repair order). `oem_policy.genuine_only_makes` restricts a brand to carmaker-reman only. |
+| "Has anyone validated this?" | **/survey**: a public 1-minute survey for advisors, parts managers and car owners. Real answers (never simulated) show on the Impact Dashboard and survive demo resets. |
+| "Too many features for one demo." | **Presenter mode** (admin): a 4-page sidebar, larger text, and no technician step on stage. |
+| "Where's the AI?" / "Isn't this a parts locator?" | **How it works**: what's AI vs rules, the supply tiers, and a comparison with recycled-part locators, parts marketplaces and carmaker reman catalogues. |
+| "Your CO₂ numbers are too precise." | CO₂ shown as **ranges** (from `co2.*_range`); the ESG report lists each factor's source and labels assumptions as assumptions. |
+| "Where do your numbers come from?" | **ROI calculator**: every input editable, every output shows its formula, assumptions labelled. |
+
 ## What's in the prototype
 
 | Screen | What it does |

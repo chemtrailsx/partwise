@@ -176,3 +176,60 @@ def test_safety_parts_cannot_be_stocked_or_listed(client, staff):
     r = client.post("/api/marketplace/listings", headers=staff["asha"], json={"supplier_id": "SUP-RGN", "part_id": "BRK-PAD-F", "condition": "recycled",
                                                                            "grade": "A", "price": 900, "warranty_months": 6, "qty": 1})
     assert r.status_code == 422
+
+
+# ---------------------------------------------------------------- regions, supply, policy, evidence
+def test_us_region_same_story_in_dollars(client, staff):
+    assert client.post("/api/admin/reset?region=US", headers=staff["admin"]).json()["region"] == "US"
+    meta = client.get("/api/meta").json()
+    assert meta["region"]["currency"] == "USD" and meta["dealer_group"] == "Summit Auto Group"
+    lines = analyze(client, staff, "RO-24817")
+    alt = lines["Alternator"]
+    assert payload(alt)["decision"] == "RECYCLED_RECOMMENDED" and pick(alt)["rooftop"] == "Richardson"
+    assert "$" in alt["recommendation"]["explanation"]["advisor_reason"] and "mi)" in alt["recommendation"]["explanation"]["advisor_reason"]
+    assert payload(lines["Brake pads (front set)"])["decision"] == "NEW_ONLY"
+    assert payload(analyze(client, staff, "RO-24818")["Starter motor"])["recall"]["id"] == "RC-25V-014"
+    excluded = {o["rooftop"]: " ".join(o["exclusions"]) for o in payload(alt)["options"] if not o["eligible"]}
+    assert "transfer limit" in excluded["Denton"]
+
+
+def test_remanufactured_first_bonus(client, staff):
+    gbx = analyze(client, staff, "RO-24822")["Manual gearbox"]
+    p = pick(gbx)
+    assert p["condition"] == "remanufactured" and p["contribution"].get("source", 0) > 0
+    assert p["supply_tier"] == "Carmaker reman"
+
+
+def test_carmaker_policy_blocks_salvage_for_listed_make(client, staff):
+    text = client.get("/api/rules", headers=staff["admin"]).json()["yaml"].replace("genuine_only_makes: []", "genuine_only_makes: [Honda]")
+    assert client.put("/api/rules", headers=staff["admin"], json={"yaml": text}).status_code == 200
+    head = payload(analyze(client, staff, "RO-24818")["Headlamp assembly"])
+    assert head["decision"] == "NEW_RECOMMENDED"
+    assert any("carmaker policy" in " ".join(o["exclusions"]) for o in head["options"])
+
+
+def test_co2_is_reported_as_a_range(client, staff):
+    alt = payload(analyze(client, staff, "RO-24817")["Alternator"])
+    lo, hi = alt["co2_saved_range"]
+    assert lo < alt["co2_saved_kg"] <= hi
+
+
+def test_survey_is_public_and_summarised(client, staff):
+    body = {"role": "Car owner", "accept_reman": "yes", "accept_recycled": "maybe", "discount_needed": 30,
+            "min_warranty_months": 6, "top_factor": "warranty", "comment": "Only with a warranty"}
+    assert client.post("/api/survey", json=body).status_code == 200
+    assert client.get("/api/survey/summary").status_code == 401
+    s = client.get("/api/survey/summary", headers=staff["sneha"]).json()
+    assert s["n"] == 1 and s["accept_reman"]["yes"] == 1.0
+    # survey answers are real evidence: they survive a demo reset
+    client.post("/api/admin/reset", headers=staff["admin"])
+    assert client.get("/api/survey/summary", headers=staff["sneha"]).json()["n"] == 1
+
+
+def test_presenter_mode_skips_technician_step(client, staff):
+    assert client.post("/api/admin/presenter?on=true", headers=staff["sneha"]).status_code == 403
+    client.post("/api/admin/presenter?on=true", headers=staff["admin"])
+    lines = client.post("/api/ros/RO-24817/analyze", headers=staff["sneha"]).json()["lines"]
+    body = {"approvals": [{"line_id": l["id"], "option_id": l["recommendation"]["payload"]["recommended_id"]} for l in lines]}
+    assert client.post("/api/ros/RO-24817/approve", headers=staff["sneha"], json=body).json()["status"] == "awaiting_customer"
+    client.post("/api/admin/presenter?on=false", headers=staff["admin"])

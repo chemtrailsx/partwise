@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Mic, Square, Loader2 } from "lucide-react";
+import { region } from "../ui";
 
 export interface Transcript { text: string; language: string; english: string; duration_s: number }
 
@@ -88,7 +89,7 @@ export default function VoiceInput({ onTranscript }: { onTranscript: (t: Transcr
         </div>
       )}
       {err && <div className="mt-2 text-xs text-red-600">{err}</div>}
-      <div className="mt-1 text-center text-[11px] text-slate-400">Hindi, Kannada, Tamil, English… we'll write it down for you.</div>
+      <div className="mt-1 text-center text-[11px] text-slate-400">{region().code === "US" ? "English, Spanish and more… we'll write it down for you." : "Hindi, Kannada, Tamil, English… we'll write it down for you."}</div>
     </div>
   );
 }

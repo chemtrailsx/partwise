@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Camera, Sparkles, ShieldAlert, AlertTriangle, CheckCircle2, X, PackagePlus, ImagePlus } from "lucide-react";
 import { api, can, type Meta, type Part } from "../api";
-import { inr, Spinner } from "../ui";
+import { inr, Spinner, region } from "../ui";
 
 interface Check { rule: string; level: "block" | "warn"; text: string }
 interface Grading {
@@ -225,7 +225,7 @@ export default function Grade() {
                         {["A", "B", "C"].map((x) => <option key={x}>{x}</option>)}
                       </select>
                     </label>
-                    <label className="block"><div className="mb-1 text-xs text-slate-400">Price ₹</div>
+                    <label className="block"><div className="mb-1 text-xs text-slate-400">Price {region().symbol}</div>
                       <input type="number" className="input" value={final.price} onChange={(e) => setFinal({ ...final, price: +e.target.value })} />
                     </label>
                     <label className="block"><div className="mb-1 text-xs text-slate-400">Warranty (mo)</div>

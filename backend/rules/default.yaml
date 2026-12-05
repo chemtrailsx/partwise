@@ -34,6 +34,8 @@ co2:
   recycled_factor: 0.08         # tested used part: cleaning + testing only
   transport_kg_per_km: 0.15     # store-to-store shuttle
   oem_logistics_kg: 2.0         # inbound freight for a factory order
+  remanufactured_range: [0.10, 0.35]   # uncertainty band, reported as a range
+  recycled_range: [0.03, 0.15]
 
 logistics:
   same_day_km: 10       # sister stores closer than this deliver the same day
@@ -59,6 +61,29 @@ billing:
   labour_rate_inr_per_hour: 950
   gst_parts_pct: 18           # auto parts after the 2025 GST rationalisation
   gst_labour_pct: 18
+
+supply:
+  # Remanufactured first: carmaker reman programmes lead, independent reman next, salvage last
+  oem_reman_bonus: 6
+  reman_bonus: 3
+
+oem_policy:
+  genuine_only_makes: []   # e.g. [Toyota]: only carmaker-remanufactured parts may replace new
+
+region:
+  code: IN
+  name: India
+  dealer_group: Apex Motors Group
+  currency: INR
+  symbol: "₹"
+  locale: en-IN
+  tax_label: GST
+  distance_unit: km
+  languages: [en, hi, kn]
+  reporting: "SEBI BRSR (Principle 6: Environment)"
+  subscription_per_rooftop_month: 15000
+  phone_prefix: "+91"
+  example_car: Hyundai i20
 
 green_points:
   per_kg_co2: 10

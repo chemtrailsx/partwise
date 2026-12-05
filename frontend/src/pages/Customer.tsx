@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { Leaf, ShieldCheck, ShieldAlert, Sparkles, CheckCircle2, Gift, Wrench, Languages } from "lucide-react";
 import { api } from "../api";
-import { inr } from "../ui";
+import { inr, region } from "../ui";
 import { t, partName, LANG_NAMES, type Lang } from "../i18n";
 
 interface COpt {
@@ -16,7 +16,7 @@ interface CView {
   ro_id: string; status: string; dealer: string; vehicle: string; customer_first_name: string; green_points: number;
   reward_threshold: number; reward_name: string; lines: CLine[]; ledger: { points: number; co2_kg: number; note: string; created_at: string }[];
   complaint?: string; summary?: string | null; suspected?: string[]; rooftops?: number;
-  lang?: Lang; preferred_lang?: Lang;
+  lang?: Lang; preferred_lang?: Lang; languages?: Lang[];
   billing?: { gst_parts_pct: number; gst_labour_pct: number };
 }
 
@@ -50,7 +50,7 @@ export default function Customer() {
   const langBar = (
     <div className="mt-3 flex items-center gap-1.5">
       <Languages size={14} className="text-slate-400" />
-      {(["en", "hi", "kn"] as Lang[]).map((k) => (
+      {(v?.languages ?? (["en", "hi", "kn"] as Lang[])).map((k) => (
         <button key={k} onClick={() => changeLang(k)}
           className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${L === k ? "bg-[#5ee3a8] text-[#0f1916]" : "bg-white/10 text-slate-200"}`}>{LANG_NAMES[k]}</button>
       ))}
@@ -157,13 +157,13 @@ export default function Customer() {
             {l.fixed ? (
               <>
                 <div className="flex items-center justify-between">
-                  <div className="text-lg font-bold text-slate-900">{partName(L, l.part)}</div>
+                  <div className="text-lg font-bold text-slate-900">{cap(partName(L, l.part))}</div>
                   {l.decision === "WARRANTY"
                     ? <span className="chip bg-violet-100 text-violet-700"><ShieldCheck size={12} /> {l.recall ? T("recall") : T("covered")}</span>
                     : <span className="chip bg-sky-100 text-sky-700"><ShieldAlert size={12} /> {T("safety")}</span>}
                 </div>
                 <div className="mt-1 text-sm text-slate-600">{l.message}</div>
-                <div className="mt-2 text-sm font-semibold text-slate-900">{l.decision === "WARRANTY" ? T("warranty_part") : T("new_part", { price: inr(l.options[0].price) })}</div>
+                <div className="mt-2 text-sm font-semibold text-slate-900">{l.decision === "WARRANTY" ? T("warranty_part", { zero: inr(0) }) : T("new_part", { price: inr(l.options[0].price) })}</div>
               </>
             ) : (
               <>
@@ -221,7 +221,7 @@ export default function Customer() {
             <div className="mb-2 space-y-0.5 text-sm">
               <div className="flex justify-between text-slate-500"><span>{T("parts")}</span><span>{inr(total)}</span></div>
               <div className="flex justify-between text-slate-500"><span>{T("labour")}</span><span>{inr(labour)}</span></div>
-              <div className="flex justify-between text-slate-500"><span>{T("gst", { p: gstP })}</span><span>{inr(gst)}</span></div>
+              <div className="flex justify-between text-slate-500"><span>{T("gst", { p: gstP, tax: region().tax_label })}</span><span>{inr(gst)}</span></div>
               <div className="flex justify-between border-t border-slate-200 pt-1"><span className="font-semibold text-slate-700">{T("grand_total")}</span><span className="text-lg font-bold text-slate-900">{inr(grand)}</span></div>
             </div>
             {missingAck && <div className="mb-2 text-xs text-amber-700">{T("ack_needed")}</div>}
@@ -250,6 +250,8 @@ export default function Customer() {
     </Shell>
   );
 }
+
+const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
 function Shell({ children }: { children: React.ReactNode }) {
   return <div className="min-h-full bg-slate-50"><div className="mx-auto max-w-md">{children}</div></div>;

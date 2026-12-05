@@ -1,10 +1,40 @@
 import { ShieldAlert, ShieldCheck, Recycle, Sparkles, Package } from "lucide-react";
 import type { Decision, Kind } from "./api";
 
+export interface RegionCfg {
+  code: string; name: string; dealer_group: string; currency: string; symbol: string; locale: string; tax_label: string;
+  distance_unit: "km" | "mi"; languages: string[]; reporting: string; subscription_per_rooftop_month: number;
+  phone_prefix: string; example_car: string;
+}
+let REGION: RegionCfg = {
+  code: "IN", name: "India", dealer_group: "Apex Motors Group", currency: "INR", symbol: "₹", locale: "en-IN", tax_label: "GST",
+  distance_unit: "km", languages: ["en", "hi", "kn"], reporting: "SEBI BRSR (Principle 6: Environment)",
+  subscription_per_rooftop_month: 15000, phone_prefix: "+91", example_car: "Hyundai i20",
+};
+/** Called once at start-up with /api/meta's region, before the app renders. */
+export function setRegion(r?: Partial<RegionCfg>) { if (r) REGION = { ...REGION, ...r }; }
+export const region = () => REGION;
+let PRESENTER = false;
+export function setPresenter(on?: boolean) { PRESENTER = !!on; }
+/** Presenter mode: the technician step isn't required on stage. */
+export const presenterMode = () => PRESENTER;
+export const num = (n: number) => Math.round(n).toLocaleString(REGION.locale);
+
 export const inr = (n: number) =>
-  (n < 0 ? "-₹" : "₹") + Math.round(Math.abs(n)).toLocaleString("en-IN");
+  (n < 0 ? "-" : "") + REGION.symbol + Math.round(Math.abs(n)).toLocaleString(REGION.locale);
+/** Distance in the region's unit. */
+export const dist = (km: number) => (REGION.distance_unit === "mi" ? `${Math.round(km * 0.621371)} mi` : `${Math.round(km)} km`);
+/** Odometer reading (stored in km) in the region's unit. */
+export const odo = (km: number) => (REGION.distance_unit === "mi" ? `${num(km * 0.621371)} mi` : `${num(km)} km`);
+/** Convert a value typed in the region's unit back to km for storage. */
+export const toKm = (v: number) => (REGION.distance_unit === "mi" ? Math.round(v / 0.621371) : v);
 
 export const inrShort = (n: number) => {
+  if (REGION.currency !== "INR") {
+    if (Math.abs(n) >= 1e6) return `${REGION.symbol}${(n / 1e6).toFixed(2)}M`;
+    if (Math.abs(n) >= 1e4) return `${REGION.symbol}${(n / 1e3).toFixed(1)}K`;
+    return inr(n);
+  }
   if (Math.abs(n) >= 1e7) return `₹${(n / 1e7).toFixed(2)} Cr`;
   if (Math.abs(n) >= 1e5) return `₹${(n / 1e5).toFixed(1)} L`;
   return inr(n);
@@ -24,7 +54,7 @@ export const kindLabel: Record<Kind, string> = {
 export function DecisionChip({ d }: { d: Decision }) {
   const m: Record<Decision, [string, string, JSX.Element]> = {
     NEW_ONLY: ["NEW ONLY · SAFETY", "bg-sky-400/90 text-ink-950", <ShieldAlert size={12} key="i" />],
-    WARRANTY: ["COVERED · ₹0", "bg-violet-400/90 text-ink-950", <ShieldCheck size={12} key="i" />],
+    WARRANTY: [`COVERED · ${REGION.symbol}0`, "bg-violet-400/90 text-ink-950", <ShieldCheck size={12} key="i" />],
     RECYCLED_RECOMMENDED: ["RECYCLED · RECOMMENDED", "bg-mint-500 text-ink-950", <Recycle size={12} key="i" />],
     NEW_RECOMMENDED: ["NEW · RECOMMENDED", "bg-slate-300 text-ink-950", <Package size={12} key="i" />],
   };

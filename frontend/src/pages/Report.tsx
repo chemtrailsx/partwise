@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Printer, Download, Leaf } from "lucide-react";
 import { api } from "../api";
-import { inr, inrShort, kg } from "../ui";
+import { inr, inrShort, kg, num } from "../ui";
 
 interface Group { name: string; co2: number; parts: number; savings: number; lines: number }
 interface Rep {
@@ -11,6 +11,7 @@ interface Rep {
   by_rooftop: Group[]; by_category: Group[]; by_make: Group[]; by_source: Record<string, number>;
   monthly_co2: { month: string; co2: number }[]; makes: string[];
   methodology: { remanufactured_factor: number; recycled_factor: number; transport_kg_per_km: number; oem_logistics_kg: number };
+  reporting: string; co2_range: { remanufactured: [number, number]; recycled: [number, number] };
 }
 
 const SOURCE: Record<string, string> = { store: "Sister stores (own network)", supplier: "Marketplace suppliers", oem: "Carmaker exchange programmes" };
@@ -67,12 +68,12 @@ export default function Report() {
         </div>
 
         <div className="mt-5 grid grid-cols-2 gap-3 md:grid-cols-4">
-          <K label="CO₂e avoided" value={kg(T.co2_avoided_kg)} />
-          <K label="Parts reused" value={T.parts_reused.toLocaleString("en-IN")} sub={`${T.remanufactured} remanufactured · ${T.recycled} recycled`} />
+          <K label="CO₂e avoided" value={kg(T.co2_avoided_kg)} sub={`range ${kg(T.co2_avoided_kg * (1 - r.co2_range.remanufactured[1]) / (1 - r.methodology.remanufactured_factor))}–${kg(T.co2_avoided_kg * (1 - r.co2_range.remanufactured[0]) / (1 - r.methodology.remanufactured_factor))}`} />
+          <K label="Parts reused" value={num(T.parts_reused)} sub={`${T.remanufactured} remanufactured · ${T.recycled} recycled`} />
           <K label="Reuse rate" value={`${Math.round(T.uptake * 100)}%`} sub="when a safe used part existed" />
           <K label="Customer savings" value={inrShort(T.customer_savings_inr)} />
           <K label="Idle stock recovered" value={inrShort(T.idle_stock_recovered_inr)} sub="12+ months unsold" />
-          <K label="Part lines assessed" value={T.lines_analyzed.toLocaleString("en-IN")} />
+          <K label="Part lines assessed" value={num(T.lines_analyzed)} />
           <K label="Safety lines kept new" value={String(T.safety_lines_new_only)} sub="brakes, steering, airbags…" />
           <K label="Sourcing" value={`${Object.values(r.by_source).reduce((a, b) => a + b, 0)} parts`} sub={Object.entries(r.by_source).map(([k, v]) => `${v} ${k}`).join(" · ")} />
         </div>
@@ -107,8 +108,20 @@ export default function Report() {
           CO₂e avoided = embodied CO₂ of the new part minus that of the part fitted. Remanufactured parts are counted at {Math.round(r.methodology.remanufactured_factor * 100)}% of new-part
           emissions (BORG Automotive LCA: about 82% lower), tested recycled parts at {Math.round(r.methodology.recycled_factor * 100)}%. Store-to-store transport adds {r.methodology.transport_kg_per_km} kg/km and
           factory orders {r.methodology.oem_logistics_kg} kg of freight. Part CO₂ factors come from the PartWise catalogue; customer-added parts are estimated from price.
-          Figures are decision-level estimates for internal and partner reporting. They can support circular-economy and resource-efficiency disclosures (for example
-          under SEBI BRSR Principle 6, Environment), and should be reviewed by the reporting entity before external publication.
+          Figures are decision-level estimates for internal and partner reporting. They can support circular-economy and resource-efficiency disclosures
+          ({r.reporting}), and should be reviewed by the reporting entity before external publication.
+          <table className="mt-3 w-full text-[11px]">
+            <thead className="text-left text-slate-500"><tr><th className="py-1">Factor</th><th>Central value</th><th>Range used</th><th>Basis</th></tr></thead>
+            <tbody>
+              <tr className="border-t border-slate-200"><td className="py-1">Remanufactured vs new</td><td>{Math.round(r.methodology.remanufactured_factor * 100)}%</td>
+                <td>{Math.round(r.co2_range.remanufactured[0] * 100)}–{Math.round(r.co2_range.remanufactured[1] * 100)}%</td>
+                <td>BORG Automotive LCA (alternators, cited); range is our assumption across part types, to be replaced with part-level LCA data</td></tr>
+              <tr className="border-t border-slate-200"><td className="py-1">Tested recycled vs new</td><td>{Math.round(r.methodology.recycled_factor * 100)}%</td>
+                <td>{Math.round(r.co2_range.recycled[0] * 100)}–{Math.round(r.co2_range.recycled[1] * 100)}%</td>
+                <td>Assumption: cleaning, testing and handling only; no published source used</td></tr>
+              <tr className="border-t border-slate-200"><td className="py-1">Transport</td><td>{r.methodology.transport_kg_per_km} kg/km</td><td>—</td><td>Assumption for a light commercial shuttle</td></tr>
+            </tbody>
+          </table>
         </div>
         <div className="mt-3 text-[10px] text-slate-400">Prototype data: includes a simulated 90-day pilot alongside live decisions.</div>
       </div>

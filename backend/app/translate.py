@@ -13,13 +13,13 @@ import re
 
 from . import db, llm
 
-LANGS = {"hi": "Hindi (Devanagari script)", "kn": "Kannada (Kannada script)"}
-VOICE_TO_LANG = {"hindi": "hi", "hi": "hi", "kannada": "kn", "kn": "kn"}
+LANGS = {"hi": "Hindi (Devanagari script)", "kn": "Kannada (Kannada script)", "es": "Spanish (Latin American)"}
+VOICE_TO_LANG = {"hindi": "hi", "hi": "hi", "kannada": "kn", "kn": "kn", "spanish": "es", "es": "es"}
 
 SYSTEM = (
-    "You translate short customer messages from an Indian car dealership into the requested "
+    "You translate short customer messages from a car dealership into the requested "
     "language. Use simple, everyday words a car owner would use. Keep every number, rupee amount "
-    "(₹), unit (km, kg, CO₂) and part name meaning exactly as given; write numbers with the same "
+    "(₹ or $), unit (km, mi, kg, CO₂) and part name meaning exactly as given; write numbers with the same "
     "digits (0-9), never spelled out. Return the translations in the same order."
 )
 SCHEMA = {"type": "object", "properties": {"translations": {"type": "array", "items": {"type": "string"}}},

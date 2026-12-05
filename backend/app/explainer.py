@@ -12,6 +12,7 @@ import json
 import re
 
 from . import db, llm
+from .settings import dist, money, region
 
 SCHEMA = {
     "type": "object",
@@ -28,7 +29,7 @@ SYSTEM = (
     "You explain automotive repair part recommendations made by PartWise, a decision engine "
     "inside a dealership management system. The decision has already been made by rules and "
     "scoring; never change it, second-guess it or add options. Use ONLY the facts given: do not "
-    "invent prices, distances, warranty terms or CO2 numbers. Write rupee amounts like ₹3,500. "
+    "invent prices, distances, warranty terms or CO2 numbers. Write money exactly as it appears in the facts. "
     "Safety-critical parts are always new; say so plainly. Use the exact part type given "
     "(remanufactured, recycled, new or warranty); never call a remanufactured part recycled. "
     "Do not mention internal scores, rule IDs or JSON field names in customer_message. "
@@ -37,13 +38,8 @@ SYSTEM = (
 
 
 def _inr(n: float) -> str:
-    n = int(round(n))
-    s = str(abs(n))
-    if len(s) > 3:  # Indian digit grouping
-        head, tail = s[:-3], s[-3:]
-        head = re.sub(r"(\d)(?=(\d\d)+$)", r"\1,", head)
-        s = head + "," + tail
-    return ("-₹" if n < 0 else "₹") + s
+    """Money in the region's currency (kept under its old name for the templates)."""
+    return money(n)
 
 
 def _lc(name: str) -> str:
@@ -60,7 +56,7 @@ def build_facts(payload: dict) -> dict:
     def brief(o):
         return {
             "type": o["kind"], "grade": o["grade"], "from": o["rooftop"],
-            "distance_km": round(o["distance_km"]), "customer_price": _inr(o["price"]),
+            "distance": dist(o["distance_km"]), "customer_price": _inr(o["price"]),
             "ready": "today" if o["wait_days"] == 0 else "tomorrow" if o["wait_days"] == 1 else f"in {o['wait_days']} days",
             "wait_days": o["wait_days"],
             "co2_kg": round(o["co2_kg"], 1), "part_warranty_months": o["warranty_months"],
@@ -99,14 +95,14 @@ def template(facts: dict) -> dict:
         return {
             "advisor_reason": "Open manufacturer recall for this vehicle and part (RECALL-01): the OEM replaces it free; claim goes to the recall campaign.",
             "customer_message": f"Good news: your car has an open manufacturer recall for the {_lc(part)}, so it is replaced free with an updated part.",
-            "key_factors": ["open recall", "₹0 to customer"],
+            "key_factors": ["open recall", f"{money(0)} to customer"],
         }
     if d == "WARRANTY":
         which = "extended" if facts["vehicle"]["extended_warranty_active"] and not facts["vehicle"]["factory_warranty_active"] else "factory"
         return {
-            "advisor_reason": f"Covered by the active {which} warranty: warranty-approved part, ₹0 to the customer; claim goes to the OEM.",
+            "advisor_reason": f"Covered by the active {which} warranty: warranty-approved part, {money(0)} to the customer; claim goes to the OEM.",
             "customer_message": f"Good news: your {which} warranty covers the {_lc(part)}, so you pay nothing for this part.",
-            "key_factors": [f"{which} warranty", "₹0 to customer"],
+            "key_factors": [f"{which} warranty", f"{money(0)} to customer"],
         }
     if d == "RECYCLED_RECOMMENDED":
         new = facts["new_part_alternative"] or {}
@@ -118,7 +114,7 @@ def template(facts: dict) -> dict:
             faster = f" (ready {rec['ready']}; new would be ready {new['ready']})"
         return {
             "advisor_reason": (f"Not covered by warranty and not a safety part. A {grade}{rec['type']} {_lc(part)} from "
-                               f"{rec['from']} ({rec['distance_km']} km) saves {facts['savings_vs_new']}{faster}, "
+                               f"{rec['from']} ({rec['distance']}) saves {facts['savings_vs_new']}{faster}, "
                                f"has a {rec['part_warranty_months']}-month warranty and avoids ≈{facts['co2_saved_kg']:g} kg CO₂."),
             "customer_message": (f"Not covered by your warranty and not a safety part: a tested {rec['type']} {_lc(part)} "
                                  f"is {facts['savings_vs_new']} cheaper and ready {rec['ready']}."),
@@ -140,7 +136,7 @@ def template(facts: dict) -> dict:
 
 def _amounts(text: str) -> set[int]:
     """Rupee figures as integers, so '₹4,500,' / '₹ 4500' / '₹4,500.' all compare equal."""
-    return {int(m.replace(",", "")) for m in re.findall(r"₹\s?(\d+(?:,\d+)*)", text)}
+    return {int(m.replace(",", "")) for m in re.findall(r"[₹$]\s?(\d+(?:,\d+)*)", text)}
 
 
 def _grounded(out: dict, facts: dict) -> bool:

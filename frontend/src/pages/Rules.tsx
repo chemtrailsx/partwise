@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { FlaskConical, Save, History, ArrowRight, CheckCircle2, Brain, Leaf } from "lucide-react";
 import { api, can, type ROSummary } from "../api";
-import { inr, Spinner } from "../ui";
+import { inr, Spinner, num } from "../ui";
 
 interface RulesResp { version: number; yaml: string; created_at: string; author: string; note: string; parsed: any; history: { version: number; created_at: string; author: string; note: string }[] }
 interface Brief { decision: string; option: string; price: number; savings: number; co2_saved: number; scores: { label: string; score: number }[] }
@@ -206,7 +206,7 @@ function LearningPanel({ onPreview, onPublished }: { onPreview: (w: Record<strin
       </div>
 
       <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Mini label="Decisions learned from" value={L.n.toLocaleString("en-IN")} sub={`${L.live_decisions} live · ${L.simulated_decisions} simulated pilot`} />
+        <Mini label="Decisions learned from" value={num(L.n)} sub={`${L.live_decisions} live · ${L.simulated_decisions} simulated pilot`} />
         <Mini label="Customers took the green part" value={pct(L.acceptance_rate)} />
         <Mini label="Model predicts choices" value={pct(L.accuracy)} sub={`vs ${pct(L.baseline_accuracy)} guessing the usual answer`} />
         <Mini label="Weight given to evidence" value={pct(L.evidence_share)} sub="grows as decisions accumulate" />

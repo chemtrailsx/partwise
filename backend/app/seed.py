@@ -164,26 +164,52 @@ RECALLS = [
 ]
 
 
-def seed_extras(c):
+class _India:
+    """The India dataset as a namespace, so seeding code can work on either region."""
+
+
+for _k in ("ROOFTOPS", "PARTS", "CUSTOMERS", "VEHICLES", "REPAIR_ORDERS", "FIXED_STOCK", "HERO_PARTS",
+           "SUPPLIERS", "LISTINGS", "MAKES", "RECALLS"):
+    setattr(_India, _k, globals()[_k])
+
+
+def dataset(region: str = "IN"):
+    if region == "US":
+        from . import seed_us
+        return seed_us
+    return _India
+
+
+def current_region() -> str:
+    r = db.row("SELECT yaml FROM rules_versions ORDER BY version DESC LIMIT 1")
+    return "US" if r and "\n  code: US" in r["yaml"] else "IN"
+
+
+def seed_extras(c, region: str = "IN"):
     """Idempotent: users and recall campaigns for databases created by earlier builds."""
     from . import auth
     auth.seed_users(c)
     if not c.execute("SELECT COUNT(*) FROM recalls").fetchone()[0]:
-        c.executemany("INSERT INTO recalls VALUES (?,?,?,?,?,?,?)", RECALLS)
+        c.executemany("INSERT INTO recalls VALUES (?,?,?,?,?,?,?)", dataset(region).RECALLS)
 
 
-def seed_marketplace(c):
+def seed_marketplace(c, region: str = "IN"):
     """Idempotent: adds marketplace partners to databases created before the marketplace existed."""
     if c.execute("SELECT COUNT(*) FROM suppliers").fetchone()[0]:
         return
+    ds = dataset(region)
     joined = (TODAY - timedelta(days=120)).isoformat()
-    c.executemany("INSERT INTO suppliers VALUES (?,?,?,?,?,?,?,?,?,1,?)", [(*s, joined) for s in SUPPLIERS])
+    c.executemany("INSERT INTO suppliers VALUES (?,?,?,?,?,?,?,?,?,1,?)", [(*s, joined) for s in ds.SUPPLIERS])
     c.executemany(
         "INSERT INTO supplier_listings (supplier_id, part_id, condition, grade, price, warranty_months, qty, created_at) VALUES (?,?,?,?,?,?,?,?)",
-        [(*l, joined) for l in LISTINGS])
+        [(*l, joined) for l in ds.LISTINGS])
 
 
-def seed():
+def seed(region: str = "IN"):
+    region = "US" if region == "US" else "IN"
+    ds = dataset(region)
+    ROOFTOPS, PARTS, CUSTOMERS, VEHICLES = ds.ROOFTOPS, ds.PARTS, ds.CUSTOMERS, ds.VEHICLES
+    REPAIR_ORDERS, FIXED_STOCK, HERO_PARTS = ds.REPAIR_ORDERS, ds.FIXED_STOCK, ds.HERO_PARTS
     rng = random.Random(42)
     with db.tx() as c:
         c.executemany("INSERT INTO rooftops VALUES (?,?,?,?,?,?,?)", ROOFTOPS)
@@ -214,7 +240,7 @@ def seed():
                 c.execute(
                     "INSERT INTO inventory (rooftop_id, part_id, condition, grade, qty, price, warranty_months, days_in_stock, source) VALUES (?,?,?,?,?,?,?,?,?)",
                     (rid, pid, cond, rng.choice(["A", "A", "B", "B", "C"]), rng.randint(1, 3),
-                     int(round(price * factor, -2)), 12 if cond == "remanufactured" else rng.choice([3, 6]),
+                     int(round(price * factor, -2 if region == "IN" else 0)), 12 if cond == "remanufactured" else rng.choice([3, 6]),
                      rng.randint(60, 800),
                      "Reman exchange programme" if cond == "remanufactured" else rng.choice(["Trade-in salvage", "Insurance write-off"])),
                 )
@@ -231,20 +257,23 @@ def seed():
 
         c.execute(
             "INSERT INTO rules_versions VALUES (?,?,?,?,?)",
-            (1, default_rules_text(), db.now(), "system", "Initial pilot policy"),
+            (1, default_rules_text(region), db.now(), "system", f"Initial pilot policy ({region})"),
         )
-        _seed_history(c, rng)
-        seed_marketplace(c)
-        seed_extras(c)
+        _seed_history(c, rng, ds, region)
+        seed_marketplace(c, region)
+        seed_extras(c, region)
         db.audit(c, None, "system", "DEMO_SEEDED", {"rooftops": len(ROOFTOPS), "parts": len(PARTS)})
 
 
-def _seed_history(c, rng: random.Random):
+def _seed_history(c, rng: random.Random, ds=None, region: str = "IN"):
     """90 days of past PartWise outcomes so the CO2 dashboard has a story to tell."""
-    parts = {p[0]: p for p in PARTS}
-    non_safety = [p for p in PARTS if not p[3]]
-    safety = [p for p in PARTS if p[3]]
-    roofs = [r[0] for r in ROOFTOPS]
+    ds = ds or _India
+    PARTS_, MAKES_ = ds.PARTS, ds.MAKES
+    transfer_fee = 250 if region == "IN" else 10
+    parts = {p[0]: p for p in PARTS_}
+    non_safety = [p for p in PARTS_ if not p[3]]
+    safety = [p for p in PARTS_ if p[3]]
+    roofs = [r[0] for r in ds.ROOFTOPS]
     for day in range(90, 0, -1):
         d = datetime.now() - timedelta(days=day)
         progress = (90 - day) / 90  # adoption improves through the pilot
@@ -282,11 +311,11 @@ def _seed_history(c, rng: random.Random):
             elif r >= 0.30:
                 decision, cond = "NEW_RECOMMENDED", "new"
             green = cond != "new"
-            savings = int(round(price * feats["price"], -2)) if green else 0
+            savings = int(round(price * feats["price"], -2 if region == "IN" else 0)) if green else 0
             co2_saved = round(co2 * feats["co2"], 1) if green else 0.0
             wait_saved = float(max(0, round(feats["wait"] * 3))) if green else 0.0
             idle = int(price * rng.uniform(0.4, 0.6)) if green and rng.random() < 0.55 else 0
-            fee = 250 if green and rng.random() < 0.8 else 0
+            fee = transfer_fee if green and rng.random() < 0.8 else 0
             ts = d.replace(hour=rng.randint(9, 18), minute=rng.randint(0, 59), second=0, microsecond=0)
             # Dealer gross margin on the part (same assumptions as rules.yaml -> dealer)
             if decision in ("WARRANTY",):
@@ -300,7 +329,7 @@ def _seed_history(c, rng: random.Random):
                 (f"RO-{rng.randint(20000, 24700)}", None, roof, pid, cat, decision, cond, alt,
                  savings, co2_saved, wait_saved, idle, fee, ts.isoformat(timespec="seconds"),
                  json.dumps(feats) if feats else None, accepted,
-                 rng.choices(MAKES, weights=[30, 22, 14, 12, 9, 7, 6])[0],
+                 rng.choices(MAKES_, weights=[30, 22, 14, 12, 9, 7, 6])[0],
                  ("store" if fee else rng.choice(["supplier", "oem"])) if green else "new", margin),
             )
 
@@ -309,6 +338,7 @@ def ensure_seeded():
     if not db.row("SELECT 1 AS x FROM rooftops LIMIT 1"):
         seed()
     elif not db.row("SELECT 1 AS x FROM suppliers LIMIT 1") or not db.row("SELECT 1 AS x FROM users LIMIT 1"):
+        region = current_region()
         with db.tx() as c:
-            seed_marketplace(c)
-            seed_extras(c)
+            seed_marketplace(c, region)
+            seed_extras(c, region)

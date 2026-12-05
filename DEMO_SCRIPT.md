@@ -1,5 +1,8 @@
 # PartWise demo script (about 5 minutes)
 
+> **Tight 3-minute version:** sign in as admin → **Presenter mode: on** → **Reset as US** (or India) → switch to Sneha. Book on /book by voice → open the booking → Run PartWise → Approve → customer picks on the phone → Dashboard "Dealer view" → **How it works** (if asked "where's the AI?") → **ROI calculator** (if asked about money). Everything else is for questions.
+
+
 Before you start, sign in as **Dealer Admin** (any demo account; password `partwise`) and click **Reset demo data**. Then use the sidebar role switcher: **Sneha (advisor)** runs and approves, **Ravi (technician)** confirms lines. Showing the switch is itself a point: each role can only do its own job. Use a wide browser window so the live phone preview sits next to the console.
 
 ## 1. The problem (20s): Advisor Console

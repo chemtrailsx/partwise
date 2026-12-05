@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { ArrowLeft, Plus, Trash2, Zap, ShieldAlert } from "lucide-react";
 import { api, type RO } from "../api";
-import { inr, Spinner } from "../ui";
+import { inr, Spinner, odo, region, toKm } from "../ui";
 
 interface Part { id: string; name: string; category: string; safety_critical: number; new_price: number }
 interface Veh { id: string; customer_name: string; make_model: string; year: number; km: number; factory_warranty_until: string; ext_warranty_active: number; ext_warranty_categories: string[] }
@@ -15,7 +15,7 @@ export default function NewRO() {
   const [vehicles, setVehicles] = useState<Veh[]>([]);
   const [mode, setMode] = useState<"existing" | "new">("existing");
   const [vid, setVid] = useState("");
-  const [nv, setNv] = useState({ customer_name: "", phone: "+91 ", make_model: "", body: "hatchback", year: 2018, km: 70000, factory_warranty_until: "2021-06-30", ext_warranty_active: false, ext_warranty_categories: [] as string[], ext_warranty_until: "" });
+  const [nv, setNv] = useState({ customer_name: "", phone: region().phone_prefix + " ", make_model: "", body: "hatchback", year: 2018, km: region().distance_unit === "mi" ? 45000 : 70000, factory_warranty_until: "2021-06-30", ext_warranty_active: false, ext_warranty_categories: [] as string[], ext_warranty_until: "" });
   const [complaint, setComplaint] = useState("");
   const [lines, setLines] = useState<string[]>([]);
   const [add, setAdd] = useState("");
@@ -33,7 +33,7 @@ export default function NewRO() {
     try {
       const body: any = { complaint, lines: lines.map((p) => ({ part_id: p, labor_desc: `Replace ${parts.find((x) => x.id === p)?.name.toLowerCase()}` })) };
       if (mode === "existing") body.vehicle_id = vid;
-      else body.new_vehicle = { ...nv, ext_warranty_until: nv.ext_warranty_active ? nv.ext_warranty_until : null };
+      else body.new_vehicle = { ...nv, km: toKm(nv.km), ext_warranty_until: nv.ext_warranty_active ? nv.ext_warranty_until : null };
       const ro = await api.post<RO>("/api/ros", body);
       nav(`/ros/${ro.id}`);
     } catch (e: any) { setErr(e.message); } finally { setBusy(false); }
@@ -56,7 +56,7 @@ export default function NewRO() {
         </div>
         {mode === "existing" ? (
           <select className="input" value={vid} onChange={(e) => setVid(e.target.value)}>
-            {vehicles.map((v) => <option key={v.id} value={v.id}>{v.customer_name} · {v.year} {v.make_model} · {v.km.toLocaleString("en-IN")} km</option>)}
+            {vehicles.map((v) => <option key={v.id} value={v.id}>{v.customer_name} · {v.year} {v.make_model} · {odo(v.km)}</option>)}
           </select>
         ) : (
           <div className="grid gap-3 sm:grid-cols-2">
@@ -65,7 +65,7 @@ export default function NewRO() {
             <F label="Make & model"><input className="input" placeholder="e.g. Kia Seltos" value={nv.make_model} onChange={(e) => setNv({ ...nv, make_model: e.target.value })} /></F>
             <F label="Body"><select className="input" value={nv.body} onChange={(e) => setNv({ ...nv, body: e.target.value })}>{["hatchback", "sedan", "SUV", "MUV"].map((b) => <option key={b}>{b}</option>)}</select></F>
             <F label="Year"><input type="number" className="input" value={nv.year} onChange={(e) => setNv({ ...nv, year: +e.target.value })} /></F>
-            <F label="Odometer (km)"><input type="number" className="input" value={nv.km} onChange={(e) => setNv({ ...nv, km: +e.target.value })} /></F>
+            <F label={`Odometer (${region().distance_unit})`}><input type="number" className="input" value={nv.km} onChange={(e) => setNv({ ...nv, km: +e.target.value })} /></F>
             <F label="Factory warranty until"><input type="date" className="input" value={nv.factory_warranty_until} onChange={(e) => setNv({ ...nv, factory_warranty_until: e.target.value })} /></F>
             <F label="Extended warranty">
               <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="accent-mint-500" checked={nv.ext_warranty_active} onChange={(e) => setNv({ ...nv, ext_warranty_active: e.target.checked })} /> Active</label>

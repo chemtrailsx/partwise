@@ -38,6 +38,7 @@ PUBLIC = [
     ("POST", r"^/api/intake$"), ("POST", r"^/api/transcribe$"),
     ("GET", r"^/api/customer/[^/]+$"), ("POST", r"^/api/customer/[^/]+/choose$"),
     ("GET", r"^/api/inventory/\d+/photo$"),
+    ("POST", r"^/api/survey$"),
 ]
 # Who may do what (admin may do everything). Any other /api call needs any signed-in staff member.
 ROLE_RULES = [
@@ -57,6 +58,7 @@ ROLE_RULES = [
     ("PUT", r"^/api/rules$", set()),
     ("POST", r"^/api/learning/apply$", set()),
     ("POST", r"^/api/admin/reset$", set()),
+    ("POST", r"^/api/admin/presenter$", set()),
 ]
 ROLE_WORDS = {"advisor": "a service advisor", "technician": "a technician", "parts": "a parts clerk"}
 
@@ -147,9 +149,12 @@ def auth_switch(body: SwitchBody):
 
 
 # ---------------------------------------------------------------- helpers
-def current_rules() -> RuleSet:
-    r = db.row("SELECT yaml FROM rules_versions ORDER BY version DESC LIMIT 1")
-    return parse_rules(r["yaml"])
+from .settings import current_rules, money  # noqa: E402  (shared with engine/explainer)
+
+
+def presenter_on() -> bool:
+    r = db.row("SELECT value FROM app_settings WHERE key='presenter'")
+    return bool(r and r["value"] == "1")
 
 
 def home_rooftop() -> dict:
@@ -251,7 +256,9 @@ def send_sms(to: str, body: str) -> str:
 def meta():
     rules = current_rules()
     return {
-        "dealer_group": "Apex Motors Group",
+        "dealer_group": rules.region.dealer_group,
+        "region": rules.region.model_dump(),
+        "presenter": presenter_on(),
         "home": home_rooftop(),
         "rooftops": db.rows("SELECT * FROM rooftops"),
         "llm": llm.info(),
@@ -263,15 +270,83 @@ def meta():
 
 
 @app.post("/api/admin/reset")
-def reset_demo():
-    # Keep the session-signing secret so staff stay signed in across a demo reset.
-    keep = db.row("SELECT value FROM app_settings WHERE key='auth_secret'")
+def reset_demo(region: str | None = None):
+    """Reload the sample data. region=IN (Bengaluru dealer group) or US (Dallas-Fort Worth dealer group)."""
+    region = (region or seed.current_region()).upper()
+    if region not in ("IN", "US"):
+        raise HTTPException(422, "region must be IN or US")
+    # Keep the session secret, presenter mode and survey answers (real evidence) across a demo reset.
+    keep = {r["key"]: r["value"] for r in db.rows("SELECT * FROM app_settings")}
+    survey = db.rows("SELECT * FROM survey_responses")
     db.reset()
-    seed.seed()
-    if keep:
-        with db.tx() as c:
-            c.execute("INSERT OR REPLACE INTO app_settings VALUES ('auth_secret', ?)", (keep["value"],))
+    seed.seed(region)
+    with db.tx() as c:
+        for k, v in keep.items():
+            c.execute("INSERT OR REPLACE INTO app_settings VALUES (?,?)", (k, v))
+        for r in survey:
+            c.execute(f"INSERT INTO survey_responses ({','.join(r)}) VALUES ({','.join('?' * len(r))})", tuple(r.values()))
+    return {"ok": True, "region": region}
+
+
+@app.post("/api/admin/presenter")
+def set_presenter(on: bool = True):
+    """Presenter mode: trimmed navigation, larger text, technician step not required on stage."""
+    with db.tx() as c:
+        c.execute("INSERT OR REPLACE INTO app_settings VALUES ('presenter', ?)", ("1" if on else "0",))
+        db.audit(c, None, who("Dealer admin"), "PRESENTER_MODE", {"on": on})
+    return {"presenter": on}
+
+
+# ---------------------------------------------------------------- validation survey (real evidence)
+class SurveyBody(BaseModel):
+    role: str = Field(min_length=2, max_length=40)
+    accept_reman: str          # yes / maybe / no
+    accept_recycled: str       # yes / maybe / no
+    discount_needed: int = Field(ge=0, le=90)   # % cheaper than new needed to switch
+    min_warranty_months: int = Field(ge=0, le=60)
+    top_factor: str            # price / warranty / wait / environment / trust in dealer
+    comment: str = Field(default="", max_length=500)
+    region: str = "IN"
+
+
+@app.post("/api/survey")
+def survey_submit(body: SurveyBody):
+    for f, allowed in (("accept_reman", {"yes", "maybe", "no"}), ("accept_recycled", {"yes", "maybe", "no"}),
+                       ("top_factor", {"price", "warranty", "wait", "environment", "trust"})):
+        if getattr(body, f) not in allowed:
+            raise HTTPException(422, f"{f} must be one of {', '.join(sorted(allowed))}")
+    with db.tx() as c:
+        c.execute("INSERT INTO survey_responses (created_at, role, region, accept_reman, accept_recycled, discount_needed, min_warranty_months, top_factor, comment) VALUES (?,?,?,?,?,?,?,?,?)",
+                  (db.now(), body.role, body.region, body.accept_reman, body.accept_recycled, body.discount_needed,
+                   body.min_warranty_months, body.top_factor, body.comment.strip()))
     return {"ok": True}
+
+
+@app.get("/api/survey/summary")
+def survey_summary():
+    rows = db.rows("SELECT * FROM survey_responses ORDER BY id DESC")
+    n = len(rows)
+
+    def share(field, value):
+        return round(sum(1 for r in rows if r[field] == value) / n, 3) if n else 0
+
+    by_role = defaultdict(int)
+    for r in rows:
+        by_role[r["role"]] += 1
+    factors = defaultdict(int)
+    for r in rows:
+        factors[r["top_factor"]] += 1
+    disc = sorted(r["discount_needed"] for r in rows)
+    return {
+        "n": n,
+        "accept_reman": {k: share("accept_reman", k) for k in ("yes", "maybe", "no")},
+        "accept_recycled": {k: share("accept_recycled", k) for k in ("yes", "maybe", "no")},
+        "median_discount_needed": disc[n // 2] if n else None,
+        "median_warranty_months": sorted(r["min_warranty_months"] for r in rows)[n // 2] if n else None,
+        "top_factor": dict(factors),
+        "by_role": dict(by_role),
+        "comments": [{"role": r["role"], "comment": r["comment"], "at": r["created_at"]} for r in rows if r["comment"]][:12],
+    }
 
 
 # ---------------------------------------------------------------- repair orders
@@ -527,7 +602,7 @@ def approve(ro_id: str, body: ApproveBody, request: Request):
     by_line = {l["id"]: l for l in ro["lines"]}
     if {a.line_id for a in body.approvals} != set(by_line):
         raise HTTPException(422, "Approve every line on the repair order")
-    if current_rules().workflow.require_technician_check:
+    if current_rules().workflow.require_technician_check and not presenter_on():
         pending = [l["part_name"] for l in ro["lines"] if l.get("tech_status") != "confirmed"]
         if pending:
             raise HTTPException(422, "A technician must confirm these lines first: " + ", ".join(pending))
@@ -554,7 +629,7 @@ def approve(ro_id: str, body: ApproveBody, request: Request):
                       "recommended": rec["payload"]["recommended_id"], "reason": a.override_reason if overridden else None})
         link = str(request.base_url).rstrip("/") + f"/c/{token}"
         name = ro["customer"]["name"].split()[0]
-        sms_body = (f"Apex Motors: Hi {name}, your {ro['vehicle']['make_model']} estimate ({ro_id}) is ready. "
+        sms_body = (f"{current_rules().region.dealer_group.replace(' Group', '')}: Hi {name}, your {ro['vehicle']['make_model']} estimate ({ro_id}) is ready. "
                     f"Compare part options, see your savings & CO2 impact, and choose here: {link}")
         status = send_sms(ro["customer"]["phone"], sms_body)
         c.execute("INSERT INTO sms_outbox (ro_id, to_phone, body, link, status, created_at) VALUES (?,?,?,?,?,?)",
@@ -657,7 +732,11 @@ def customer_view(token: str, lang: str | None = None):
     ro = _ro_by_token(token)
     view = _customer_view(ro)
     view["preferred_lang"] = _preferred_lang(ro)
-    view["lang"] = lang if lang in ("en", "hi", "kn") else view["preferred_lang"]
+    langs = current_rules().region.languages
+    view["languages"] = langs
+    if view["preferred_lang"] not in langs:
+        view["preferred_lang"] = "en"
+    view["lang"] = lang if lang in langs else view["preferred_lang"]
     return _localize(view, view["lang"])
 
 
@@ -939,8 +1018,10 @@ def esg_report(days: int = 90, make: str | None = None):
     for r in green:
         sources[r.get("source_kind") or "store"] += 1
     return {
-        "dealer_group": "Apex Motors Group",
-        "prepared_for": f"{make} (carmaker partner)" if make else "Apex Motors Group (dealer group)",
+        "dealer_group": rules.region.dealer_group,
+        "prepared_for": f"{make} (carmaker partner)" if make else f"{rules.region.dealer_group} (dealer group)",
+        "reporting": rules.region.reporting,
+        "co2_range": {"remanufactured": rules.co2.remanufactured_range, "recycled": rules.co2.recycled_range},
         "period": {"from": since[:10], "to": datetime.now().date().isoformat(), "days": days},
         "generated_at": db.now(),
         "rules_version": rules.version,
@@ -1170,10 +1251,10 @@ def dashboard(days: int = 90):
         "by_category": sorted([{"category": k, "co2": round(v["co2"], 1), "count": v["count"]} for k, v in by_cat.items()], key=lambda x: -x["co2"]),
         "decision_mix": [{"decision": k, "count": v} for k, v in mix.items()],
         "tekion_revenue": {
-            "subscription_inr": int(SUBSCRIPTION_PER_ROOFTOP_INR * n_roofs * months),
+            "subscription_inr": int(current_rules().region.subscription_per_rooftop_month * n_roofs * months),
             "transfer_fees_inr": transfer_fees,
             "rooftops": n_roofs,
-            "per_rooftop_month": SUBSCRIPTION_PER_ROOFTOP_INR,
+            "per_rooftop_month": current_rules().region.subscription_per_rooftop_month,
             "listing_fees_inr": int(sum(s["listing_fee_month"] for s in db.rows("SELECT listing_fee_month FROM suppliers WHERE active=1")) * months),
             "suppliers": len(db.rows("SELECT id FROM suppliers WHERE active=1")),
         },
