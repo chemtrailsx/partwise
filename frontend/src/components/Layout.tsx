@@ -64,7 +64,7 @@ export default function Layout() {
 
   return (
     <div className="flex min-h-full">
-      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-ink-700 bg-ink-900/60 p-4 md:flex print:!hidden">
+      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col overflow-y-auto overscroll-contain border-r border-ink-700 bg-ink-900/60 p-4 md:flex print:!hidden">
         <div className="mb-1 flex items-center gap-2 px-2">
           <div className="grid h-8 w-8 place-items-center rounded-lg bg-mint-500 text-ink-950"><Leaf size={18} strokeWidth={2.5} /></div>
           <div className="text-xl font-extrabold tracking-tight">Part<span className="text-mint-400">Wise</span></div>
@@ -87,7 +87,7 @@ export default function Layout() {
         <a href="/survey" target="_blank" className="mt-1.5 flex items-center gap-3 rounded-xl px-3 py-1.5 text-xs text-slate-400 hover:bg-ink-800">
           <ClipboardCheck size={15} /> Validation survey ↗
         </a>
-        <div className="mt-auto space-y-3">
+        <div className="mt-auto space-y-3 pt-4">
           {meta && (
             <div className="rounded-xl border border-ink-700 p-3 text-xs text-slate-400">
               <div className="font-semibold text-slate-200">{meta.dealer_group} <span className="text-slate-500">· {meta.region?.code === "US" ? "US" : "India"}</span></div>
