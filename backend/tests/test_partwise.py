@@ -1,5 +1,5 @@
 """PartWise behaviour tests: safety, warranty, recall, eligibility, scoring, money, roles and the full flow."""
-from app import explainer, translate
+from app import explainer, main, translate
 
 
 def analyze(client, staff, ro_id):
@@ -131,9 +131,15 @@ def test_full_customer_journey(client, staff):
         "complaint": "The headlight is cracked and the car won't start, clicking sound"})
     assert r.status_code == 200
     ro_id, token = r.json()["ro_id"], r.json()["token"]
-    assert {p["name"] for p in r.json()["diagnosis"]["parts"]} >= {"Headlamp assembly", "Starter motor"}
     assert client.get(f"/api/customer/{token}").json()["status"] == "reviewing"
 
+    # the technician sees the car and enters the parts; only then can PartWise run
+    assert client.get(f"/api/ros/{ro_id}", headers=staff["sneha"]).json()["lines"] == []  # a description does not create part lines
+    assert client.post(f"/api/ros/{ro_id}/analyze", headers=staff["sneha"]).status_code == 409
+    catalog = {p["name"]: p["id"] for p in client.get("/api/catalog", headers=staff["ravi"]).json()}
+    for name in ("Headlamp assembly", "Starter motor"):  # the technician enters what the car needs
+        assert client.post(f"/api/ros/{ro_id}/lines", headers=staff["ravi"], json={"part_id": catalog[name]}).status_code == 200
+    assert client.post(f"/api/ros/{ro_id}/inspection-complete", headers=staff["ravi"]).status_code == 200
     lines = client.post(f"/api/ros/{ro_id}/analyze", headers=staff["sneha"]).json()["lines"]
     approvals = {"approvals": [{"line_id": l["id"], "option_id": l["recommendation"]["payload"]["recommended_id"]} for l in lines]}
     # the technician must confirm first
@@ -202,7 +208,7 @@ def test_remanufactured_first_bonus(client, staff):
 
 def test_carmaker_policy_blocks_salvage_for_listed_make(client, staff):
     text = client.get("/api/rules", headers=staff["admin"]).json()["yaml"].replace("genuine_only_makes: []", "genuine_only_makes: [Honda]")
-    assert client.put("/api/rules", headers=staff["admin"], json={"yaml": text}).status_code == 200
+    main.publish_rules(main.RulesBody(yaml=text))  # head office edits the rules file; the app has no route for it
     head = payload(analyze(client, staff, "RO-24818")["Headlamp assembly"])
     assert head["decision"] == "NEW_RECOMMENDED"
     assert any("carmaker policy" in " ".join(o["exclusions"]) for o in head["options"])
@@ -233,3 +239,54 @@ def test_presenter_mode_skips_technician_step(client, staff):
     body = {"approvals": [{"line_id": l["id"], "option_id": l["recommendation"]["payload"]["recommended_id"]} for l in lines]}
     assert client.post("/api/ros/RO-24817/approve", headers=staff["sneha"], json=body).json()["status"] == "awaiting_customer"
     client.post("/api/admin/presenter?on=false", headers=staff["admin"])
+
+
+def test_nobody_can_change_rules_or_weights_over_the_api(client, staff):
+    for who in staff.values():
+        assert client.put("/api/rules", headers=who, json={"yaml": "version: 1"}).status_code in (404, 405)
+        assert client.post("/api/learning/apply", headers=who, json={}).status_code in (404, 405)
+    for who in ("sneha", "ravi", "asha"):  # only the dealer admin may even read them
+        assert client.get("/api/rules", headers=staff[who]).status_code == 403
+        assert client.get("/api/learning", headers=staff[who]).status_code == 403
+        assert client.post("/api/rules/preview", headers=staff[who], json={}).status_code == 403
+
+
+def test_online_booking_waits_for_a_technician_to_see_the_car(client, staff):
+    booking = {"vehicle": {"customer_name": "Test Customer", "phone": "9999900000", "make_model": "Hyundai i20", "year": 2017, "km": 90000},
+               "complaint": "Car makes a grinding noise when I brake"}
+    ro_id = client.post("/api/intake", json=booking).json()["ro_id"]
+    assert client.get(f"/api/ros/{ro_id}", headers=staff["sneha"]).json()["awaiting_inspection"] is True
+    assert client.post(f"/api/ros/{ro_id}/analyze", headers=staff["sneha"]).status_code == 409  # description alone is not enough
+    assert client.post(f"/api/ros/{ro_id}/inspection-complete", headers=staff["sneha"]).status_code == 403  # advisors can't inspect
+    part = client.get("/api/catalog", headers=staff["ravi"]).json()[0]["id"]
+    assert client.post(f"/api/ros/{ro_id}/lines", headers=staff["ravi"], json={"part_id": part}).status_code == 200  # technician enters the part
+    assert client.post(f"/api/ros/{ro_id}/inspection-complete", headers=staff["ravi"]).status_code == 200
+    assert client.get(f"/api/ros/{ro_id}", headers=staff["sneha"]).json()["awaiting_inspection"] is False
+    assert client.post(f"/api/ros/{ro_id}/analyze", headers=staff["sneha"]).status_code == 200
+
+
+# who may read each page's data: (endpoint, roles that get through). The dealer admin always does.
+READ_ACCESS = [
+    ("/api/ros", {"sneha", "ravi"}),
+    ("/api/ros/RO-24817", {"sneha", "ravi"}),
+    ("/api/idle-matches", {"sneha"}),
+    ("/api/dashboard", {"sneha"}),
+    ("/api/network", {"sneha", "ravi", "asha"}),
+    ("/api/catalog", {"sneha", "ravi", "asha"}),
+    ("/api/graded", {"asha"}),
+    ("/api/marketplace", {"asha"}),
+    ("/api/report", set()),
+    ("/api/audit", set()),
+    ("/api/rules", set()),
+]
+
+
+def test_each_role_can_read_only_its_own_pages(client, staff):
+    for path, allowed in READ_ACCESS:
+        for user in ("sneha", "ravi", "asha", "admin"):
+            code = client.get(path, headers=staff[user]).status_code
+            if user == "admin" or user in allowed:
+                assert code == 200, f"{user} should read {path}, got {code}"
+            else:
+                assert code == 403, f"{user} must not read {path}, got {code}"
+    assert client.get("/api/ros").status_code == 401  # signed out

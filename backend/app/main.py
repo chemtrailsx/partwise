@@ -18,7 +18,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, ValidationError, field_validator
 
-from . import auth, db, diagnose, engine, explainer, grading, learning, llm, seed, speech, translate
+from . import auth, db, engine, explainer, grading, learning, llm, seed, speech, translate
 from .rules import GRADE_ORDER, RuleSet, Weights, parse_rules, set_version
 
 app = FastAPI(title="PartWise API", version="1.0")
@@ -42,21 +42,34 @@ PUBLIC = [
 ]
 # Who may do what (admin may do everything). Any other /api call needs any signed-in staff member.
 ROLE_RULES = [
+    ("GET", r"^/api/ros$", {"advisor", "technician"}),
+    ("GET", r"^/api/ros/[^/]+$", {"advisor", "technician"}),
+    ("GET", r"^/api/idle-matches$", {"advisor"}),
+    ("GET", r"^/api/vehicles$", {"advisor"}),
+    ("GET", r"^/api/dashboard$", {"advisor"}),
+    ("GET", r"^/api/survey/summary$", {"advisor"}),
+    ("GET", r"^/api/sms$", {"advisor"}),
+    ("GET", r"^/api/tech-checks$", {"advisor", "technician"}),
+    ("GET", r"^/api/marketplace$", {"parts"}),
+    ("GET", r"^/api/graded$", {"parts"}),
+    ("GET", r"^/api/report$", set()),
+    ("GET", r"^/api/audit$", set()),
     ("POST", r"^/api/ros$", {"advisor"}),
     ("POST", r"^/api/ros/[^/]+/analyze$", {"advisor"}),
     ("POST", r"^/api/ros/[^/]+/approve$", {"advisor"}),
-    ("POST", r"^/api/ros/[^/]+/lines$", {"advisor"}),
-    ("DELETE", r"^/api/ros/[^/]+/lines/\d+$", {"advisor"}),
+    ("POST", r"^/api/ros/[^/]+/lines$", {"advisor", "technician"}),
+    ("DELETE", r"^/api/ros/[^/]+/lines/\d+$", {"advisor", "technician"}),
+    ("POST", r"^/api/ros/[^/]+/inspection-complete$", {"technician"}),
     ("POST", r"^/api/ros/[^/]+/lines/\d+/inspect$", {"technician"}),
     ("POST", r"^/api/ros/[^/]+/inspect-all$", {"technician"}),
-    ("POST", r"^/api/parts$", {"advisor", "parts"}),
-    ("POST", r"^/api/diagnose$", {"advisor"}),
+    ("POST", r"^/api/parts$", {"advisor", "technician", "parts"}),
     ("POST", r"^/api/grade$", {"parts"}),
     ("POST", r"^/api/inventory$", {"parts"}),
     ("POST", r"^/api/marketplace/listings$", {"parts"}),
     ("POST", r"^/api/marketplace/suppliers/[^/]+/toggle$", set()),
-    ("PUT", r"^/api/rules$", set()),
-    ("POST", r"^/api/learning/apply$", set()),
+    ("GET", r"^/api/rules$", set()),
+    ("POST", r"^/api/rules/preview$", set()),
+    ("GET", r"^/api/learning$", set()),
     ("POST", r"^/api/admin/reset$", set()),
     ("POST", r"^/api/admin/presenter$", set()),
 ]
@@ -190,6 +203,7 @@ def ro_detail(ro_id: str) -> dict:
         l["recommendation"] = latest_rec(l["id"])
         l["tech_checks"] = json.loads(l["tech_checks"]) if l.get("tech_checks") else None
     ro["diagnosis"] = json.loads(ro["diagnosis"]) if ro.get("diagnosis") else None
+    ro["awaiting_inspection"] = awaiting_inspection(ro)
     ro["vehicle"] = {**v, "context": engine.vehicle_context(v)}
     ro["customer"] = cust
     ro["lines"] = lines
@@ -200,12 +214,19 @@ def ro_detail(ro_id: str) -> dict:
     return ro
 
 
+def awaiting_inspection(ro: dict) -> bool:
+    """An online booking is only a description. Nobody prices parts until a technician has seen the car."""
+    return ro.get("source") == "customer" and not ro.get("inspected_at") and not presenter_on()
+
+
 def analyze_ro(ro_id: str, actor: str = "PartWise engine") -> dict:
     ro = db.row("SELECT * FROM repair_orders WHERE id=?", (ro_id,))
     if not ro:
         raise HTTPException(404, "Repair order not found")
     if ro["status"] in ("customer_approved", "closed"):
         raise HTTPException(409, "Customer has already decided on this repair order")
+    if awaiting_inspection(ro):
+        raise HTTPException(409, "Awaiting vehicle inspection: a technician must see the car and enter the parts first")
     rules = current_rules()
     vehicle = get_vehicle(ro["vehicle_id"])
     rooftops = db.rows("SELECT * FROM rooftops")
@@ -357,6 +378,7 @@ def list_ros():
         "FROM repair_orders r JOIN vehicles v ON v.id=r.vehicle_id JOIN customers c ON c.id=v.customer_id "
         "ORDER BY r.created_at DESC")
     for r in ros:
+        r["awaiting_inspection"] = awaiting_inspection(r)
         lines = db.rows("SELECT l.id, p.name FROM ro_lines l JOIN parts p ON p.id=l.part_id WHERE ro_id=?", (r["id"],))
         r["parts"] = [l["name"] for l in lines]
         decisions = [latest_rec(l["id"]) for l in lines]
@@ -457,19 +479,6 @@ def create_ro(body: NewRO):
     return analyze_ro(ro_id) if body.analyze else ro_detail(ro_id)
 
 
-class DiagnoseBody(BaseModel):
-    complaint: str
-    make_model: str = ""
-    year: int | None = None
-    km: int | None = None
-
-
-@app.post("/api/diagnose")
-def diagnose_endpoint(body: DiagnoseBody):
-    """Free-text symptoms -> suggested catalog parts (LLM, or keyword fallback)."""
-    return diagnose.diagnose(body.complaint, body.model_dump(), catalog())
-
-
 class IntakeBody(BaseModel):
     vehicle: NewVehicle
     complaint: str = Field(min_length=5, max_length=2000)
@@ -492,9 +501,8 @@ async def transcribe(request: Request):
 def intake(body: IntakeBody):
     """Customer self-service booking: their details + their own description of the problem."""
     english = (body.complaint_en or "").strip()
-    dx = diagnose.diagnose(english or body.complaint, body.vehicle.model_dump(), catalog())
-    if body.voice:
-        dx["voice"] = {"language": body.language or "unknown", "english": english or body.complaint}
+    # The customer's words are recorded as the concern. Nothing guesses parts from them: a technician inspects the car.
+    dx = {"voice": {"language": body.language or "unknown", "english": english or body.complaint}} if body.voice else {}
     ro_id = _next_ro_id()
     token = secrets.token_urlsafe(6)
     with db.tx() as c:
@@ -502,12 +510,8 @@ def intake(body: IntakeBody):
         c.execute("INSERT INTO repair_orders (id, rooftop_id, vehicle_id, advisor, status, complaint, created_at, customer_token, source, diagnosis) VALUES (?,?,?,?,?,?,?,?,?,?)",
                   (ro_id, home_rooftop()["id"], vid, "Unassigned", "open", body.complaint.strip(), db.now(), token,
                    "customer", json.dumps(dx, ensure_ascii=False)))
-        for p in dx["parts"]:
-            c.execute("INSERT INTO ro_lines (ro_id, part_id, labor_desc) VALUES (?,?,?)",
-                      (ro_id, p["part_id"], f"Suspected from customer description: {p['reason']}"[:200]))
         db.audit(c, ro_id, "Customer", "ONLINE_BOOKING", {"complaint_chars": len(body.complaint), "voice": body.voice, "language": body.language})
-        db.audit(c, ro_id, "AI intake", "SYMPTOMS_MAPPED", {"mode": dx["mode"], "parts": [p["part_id"] for p in dx["parts"]], "llm_input_has_pii": False})
-    return {"ro_id": ro_id, "token": token, "diagnosis": dx}
+    return {"ro_id": ro_id, "token": token}
 
 
 class NewPart(BaseModel):
@@ -560,7 +564,7 @@ def add_line(ro_id: str, body: LineBody):
         c.execute("INSERT INTO ro_lines (ro_id, part_id, labor_desc) VALUES (?,?,?)",
                   (ro_id, body.part_id, body.labor_desc or f"Replace {part['name'].lower()}"))
         c.execute("UPDATE repair_orders SET status='open' WHERE id=?", (ro_id,))
-        db.audit(c, ro_id, "Advisor", "LINE_ADDED", {"part": part["name"]})
+        db.audit(c, ro_id, who("Staff"), "LINE_ADDED", {"part": part["name"]})
     return ro_detail(ro_id)
 
 
@@ -574,7 +578,19 @@ def delete_line(ro_id: str, line_id: int):
         c.execute("DELETE FROM recommendations WHERE ro_line_id=?", (line_id,))
         c.execute("DELETE FROM ro_lines WHERE id=?", (line_id,))
         c.execute("UPDATE repair_orders SET status='open' WHERE id=?", (ro_id,))
-        db.audit(c, ro_id, "Advisor", "LINE_REMOVED", {"part": line["name"]})
+        db.audit(c, ro_id, who("Staff"), "LINE_REMOVED", {"part": line["name"]})
+    return ro_detail(ro_id)
+
+
+@app.post("/api/ros/{ro_id}/inspection-complete")
+def inspection_complete(ro_id: str):
+    """The technician has seen the car and entered the parts it needs. PartWise can now compare options."""
+    ro = _editable(ro_id)
+    if not db.row("SELECT 1 AS x FROM ro_lines WHERE ro_id=? LIMIT 1", (ro_id,)):
+        raise HTTPException(409, "Enter the parts the car needs first")
+    with db.tx() as c:
+        c.execute("UPDATE repair_orders SET inspected_at=? WHERE id=?", (db.now(), ro_id))
+        db.audit(c, ro_id, who("Technician"), "INSPECTION_COMPLETED", {})
     return ro_detail(ro_id)
 
 
@@ -644,14 +660,12 @@ def approve(ro_id: str, body: ApproveBody, request: Request):
 def _customer_view(ro: dict) -> dict:
     rules = current_rules()
     if ro["status"] in ("open", "recommended"):
-        dx = ro.get("diagnosis") or {}
         return {
             "ro_id": ro["id"], "status": "reviewing", "dealer": ro["rooftop"]["name"],
             "vehicle": f"{ro['vehicle']['year']} {ro['vehicle']['make_model']}",
             "customer_first_name": ro["customer"]["name"].split()[0], "green_points": ro["customer"]["green_points"],
             "reward_threshold": rules.green_points.reward_threshold, "reward_name": rules.green_points.reward_name,
-            "complaint": ro["complaint"], "summary": dx.get("summary"),
-            "suspected": [l["part_name"] for l in ro["lines"]],
+            "complaint": ro["complaint"],
             "rooftops": len(db.rows("SELECT id FROM rooftops")),
             "lines": [], "ledger": [],
         }
@@ -1276,8 +1290,8 @@ class RulesBody(BaseModel):
     note: str = ""
 
 
-@app.put("/api/rules")
-def put_rules(body: RulesBody):
+def publish_rules(body: RulesBody):
+    """Not exposed over HTTP: rules are changed by head office in the rules file, never through the app."""
     try:
         parsed = parse_rules(body.yaml)
     except ValidationError as e:
@@ -1297,29 +1311,6 @@ def put_rules(body: RulesBody):
 def learning_report():
     """What customers' accept/decline decisions say about the scoring weights."""
     return learning.analyse(current_rules().scoring.weights.normalized())
-
-
-class ApplyLearned(BaseModel):
-    author: str = "Dealer admin"
-
-
-@app.post("/api/learning/apply")
-def apply_learned(body: ApplyLearned):
-    """Publish the suggested weights as a new, audited rules version."""
-    rep_ = learning.analyse(current_rules().scoring.weights.normalized())
-    if not rep_.get("ready"):
-        raise HTTPException(409, f"Need at least {learning.MIN_DECISIONS} customer decisions first")
-    text = db.row("SELECT yaml FROM rules_versions ORDER BY version DESC LIMIT 1")["yaml"]
-    for f, v in rep_["suggested_weights"].items():
-        text, n = re.subn(rf"(\n\s+{f}:\s*)[0-9.]+", rf"\g<1>{v:.2f}", text, count=1)
-        if not n:
-            raise HTTPException(500, f"could not find weight '{f}' in rules.yaml")
-    note = f"Weights learned from {rep_['n']} customer decisions"
-    put_rules(RulesBody(yaml=text, author=body.author, note=note))
-    with db.tx() as c:
-        db.audit(c, None, who(body.author), "WEIGHTS_LEARNED", {"n": rep_["n"], "weights": rep_["suggested_weights"],
-                                                           "evidence_share": rep_["evidence_share"]})
-    return {"rules": get_rules(), "learning": learning.analyse(current_rules().scoring.weights.normalized())}
 
 
 class PreviewBody(BaseModel):

@@ -137,13 +137,18 @@ def conn(restore: bool = True) -> sqlite3.Connection:
         _conn.executescript(SCHEMA)
         # Lightweight migrations for databases created by earlier builds.
         cols = {r[1] for r in _conn.execute("PRAGMA table_info(repair_orders)")}
-        for col, typ in (("source", "TEXT DEFAULT 'arc'"), ("diagnosis", "TEXT")):
+        for col, typ in (("source", "TEXT DEFAULT 'arc'"), ("diagnosis", "TEXT"), ("inspected_at", "TEXT")):
             if col not in cols:
                 _conn.execute(f"ALTER TABLE repair_orders ADD COLUMN {col} {typ}")
+                if col == "inspected_at":  # repair orders that existed before this step count as inspected
+                    _conn.execute("UPDATE repair_orders SET inspected_at=created_at")
         lcols = {r[1] for r in _conn.execute("PRAGMA table_info(ro_lines)")}
         for col in ("tech_status", "tech_note", "tech_checks", "tech_by", "tech_at", "customer_ack"):
             if col not in lcols:
                 _conn.execute(f"ALTER TABLE ro_lines ADD COLUMN {col} TEXT")
+        # Lines made from an online booking's description used to carry a "suspected" label; a technician now enters parts.
+        _conn.execute("UPDATE ro_lines SET labor_desc='Replace ' || (SELECT lower(name) FROM parts WHERE parts.id=ro_lines.part_id) "
+                      "WHERE labor_desc LIKE 'Suspected from customer description%'")
         ocols = {r[1] for r in _conn.execute("PRAGMA table_info(outcomes)")}
         for col, typ in (("features", "TEXT"), ("accepted", "INTEGER"), ("make", "TEXT"), ("source_kind", "TEXT"), ("dealer_margin", "INTEGER")):
             if col not in ocols:
