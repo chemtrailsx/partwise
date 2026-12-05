@@ -111,6 +111,7 @@ export interface RO {
   approved_at: string | null;
   customer_decided_at: string | null;
   source: "arc" | "customer" | null;
+  awaiting_inspection?: boolean;
   diagnosis: Diagnosis | null;
   vehicle: { id: string; make_model: string; body: string; year: number; km: number; vin: string; context: VehicleContext };
   customer: { id: string; name: string; phone: string; green_points: number };
@@ -121,12 +122,13 @@ export interface RO {
   sms: { id: number; to_phone: string; body: string; link: string; status: string; created_at: string }[];
 }
 
-export interface Diagnosis { summary: string; mode: string; voice?: { language: string; english: string }; parts: { part_id: string; name: string; confidence: number; reason: string }[] }
+export interface Diagnosis { voice?: { language: string; english: string } }
 
 export interface Part { id: string; name: string; category: string; safety_critical: number; new_price: number }
 
 export interface ROSummary {
   source: "arc" | "customer" | null;
+  awaiting_inspection?: boolean;
   id: string;
   status: RO["status"];
   advisor: string;

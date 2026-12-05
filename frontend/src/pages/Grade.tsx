@@ -17,7 +17,7 @@ interface Graded {
 }
 
 const GRADE_STYLE: Record<string, string> = {
-  A: "bg-mint-500 text-ink-950", B: "bg-sky-400 text-ink-950", C: "bg-amber-400 text-ink-950", REJECT: "bg-red-500 text-white",
+  A: "bg-mint-500 text-slate-900", B: "bg-malibu-400 text-slate-900", C: "bg-amber-400 text-slate-900", REJECT: "bg-red-500 text-white",
 };
 const GRADE_TEXT: Record<string, string> = {
   A: "Like new", B: "Minor cosmetic wear", C: "Worn but working", REJECT: "Not fit to sell",
@@ -107,11 +107,11 @@ export default function Grade() {
       <div>
         <div className="label">Parts department · intake of used parts</div>
         <h1 className="mt-1 text-3xl font-extrabold">Photo grading</h1>
-        <p className="mt-1 text-slate-400">Photograph a trade-in or salvaged part. AI grades its condition, the dealer's rules decide whether it can be sold, and you confirm before it goes into stock.</p>
+        <p className="mt-1 text-slate-500">Photograph a trade-in or salvaged part. AI grades its condition, the dealer's rules decide whether it can be sold, and you confirm before it goes into stock.</p>
       </div>
 
       {meta && !meta.vision && (
-        <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-200">Photo grading needs an AI key with a vision model (Groq or Gemini). It isn't available right now.</div>
+        <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-800">Photo grading needs an AI key with a vision model (Groq or Gemini). It isn't available right now.</div>
       )}
 
       <div className="grid gap-6 xl:grid-cols-[1fr_1fr]">
@@ -141,7 +141,7 @@ export default function Grade() {
             </label>
           </div>
           {part?.safety_critical ? (
-            <div className="flex items-center gap-2 rounded-xl bg-sky-400/10 p-3 text-xs text-sky-200"><ShieldAlert size={14} /> Safety-critical part: it can be graded, but it will never be stocked for fitting.</div>
+            <div className="flex items-center gap-2 rounded-xl bg-malibu-400/10 p-3 text-xs text-malibu-700"><ShieldAlert size={14} /> Safety-critical part: it can be graded, but it will never be stocked for fitting.</div>
           ) : null}
 
           <div>
@@ -150,11 +150,11 @@ export default function Grade() {
               {photos.map((p, i) => (
                 <div key={i} className="relative aspect-square overflow-hidden rounded-xl border border-ink-600">
                   <img src={p} className="h-full w-full object-cover" alt={`Photo ${i + 1}`} />
-                  <button onClick={() => { setPhotos(photos.filter((_, j) => j !== i)); setG(null); }} className="absolute right-1 top-1 rounded-full bg-ink-950/80 p-1"><X size={12} /></button>
+                  <button onClick={() => { setPhotos(photos.filter((_, j) => j !== i)); setG(null); }} className="absolute right-1 top-1 rounded-full bg-ink-850/80 p-1"><X size={12} /></button>
                 </div>
               ))}
               {photos.length < 3 && (
-                <button onClick={() => fileRef.current?.click()} className="flex aspect-square flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-ink-600 text-xs text-slate-400 hover:border-mint-500 hover:text-mint-300">
+                <button onClick={() => fileRef.current?.click()} className="flex aspect-square flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-ink-600 text-xs text-slate-500 hover:border-mint-500 hover:text-mint-300">
                   {photos.length ? <ImagePlus size={22} /> : <Camera size={22} />}{photos.length ? "Add another" : "Take or upload"}
                 </button>
               )}
@@ -163,17 +163,17 @@ export default function Grade() {
               onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }} />
           </div>
 
-          {!can("parts") && <div className="rounded-xl bg-amber-500/10 p-2 text-xs text-amber-200">Sign in as the parts clerk to grade and stock parts.</div>}
+          {!can("parts") && <div className="rounded-xl bg-amber-500/10 p-2 text-xs text-amber-800">Sign in as the parts clerk to grade and stock parts.</div>}
           <button onClick={runGrade} disabled={busy || !photos.length || !meta?.vision || !can("parts")} className="btn-primary w-full py-3 text-base">
             {busy && !g ? <Spinner /> : <Sparkles size={18} />} Grade with AI
           </button>
-          {err && <div className="rounded-xl border border-red-500/40 bg-red-500/10 p-3 text-sm text-red-200">{err}</div>}
+          {err && <div className="rounded-xl border border-red-500/40 bg-red-500/10 p-3 text-sm text-red-700">{err}</div>}
         </div>
 
         {/* Right: result */}
         <div className="space-y-4">
           {!g && (
-            <div className="card flex h-full min-h-[260px] flex-col items-center justify-center p-6 text-center text-sm text-slate-400">
+            <div className="card flex h-full min-h-[260px] flex-col items-center justify-center p-6 text-center text-sm text-slate-500">
               <Camera size={30} className="mb-2 text-slate-600" />
               The AI checks for wear, rust, cracks and damage, grades the part A, B, C or Reject, and suggests a fair price and warranty.
             </div>
@@ -184,20 +184,20 @@ export default function Grade() {
                 <div className={`grid h-16 w-16 shrink-0 place-items-center rounded-2xl text-2xl font-extrabold ${GRADE_STYLE[g.grade]}`}>{g.grade === "REJECT" ? "✕" : g.grade}</div>
                 <div className="min-w-0">
                   <div className="text-lg font-bold">{g.grade === "REJECT" ? "Rejected" : `Grade ${g.grade}`} · {GRADE_TEXT[g.grade]}</div>
-                  <div className="text-xs text-slate-400">AI saw: {g.detected_part} · {g.model}</div>
+                  <div className="text-xs text-slate-500">AI saw: {g.detected_part} · {g.model}</div>
                   <div className="mt-2 flex items-center gap-2 text-xs">
-                    <span className="text-slate-400">Confidence</span>
+                    <span className="text-slate-500">Confidence</span>
                     <div className="h-1.5 w-28 rounded-full bg-ink-800"><div className="h-full rounded-full bg-mint-500" style={{ width: `${g.confidence * 100}%` }} /></div>
                     <span>{Math.round(g.confidence * 100)}%</span>
-                    {g.ai_grade !== g.grade && <span className="chip bg-red-500/20 text-red-200">AI said {g.ai_grade}, rules overruled</span>}
+                    {g.ai_grade !== g.grade && <span className="chip bg-red-500/20 text-red-700">AI said {g.ai_grade}, rules overruled</span>}
                   </div>
                 </div>
               </div>
-              <p className="mt-3 text-sm text-slate-200">{g.summary}</p>
+              <p className="mt-3 text-sm text-slate-800">{g.summary}</p>
               <div className="mt-3 grid gap-3 sm:grid-cols-2">
                 <div>
                   <div className="label mb-1">Issues found</div>
-                  {g.defects.length ? g.defects.map((d, i) => <div key={i} className="text-sm text-red-200/90">• {d}</div>) : <div className="text-sm text-slate-500">None visible</div>}
+                  {g.defects.length ? g.defects.map((d, i) => <div key={i} className="text-sm text-red-700">• {d}</div>) : <div className="text-sm text-slate-500">None visible</div>}
                 </div>
                 <div>
                   <div className="label mb-1">Good signs</div>
@@ -207,28 +207,28 @@ export default function Grade() {
               {g.checks.length > 0 && (
                 <div className="mt-3 space-y-1.5">
                   {g.checks.map((k, i) => (
-                    <div key={i} className={`flex items-start gap-2 rounded-lg p-2 text-xs ${k.level === "block" ? "bg-red-500/10 text-red-200" : "bg-amber-500/10 text-amber-200"}`}>
+                    <div key={i} className={`flex items-start gap-2 rounded-lg p-2 text-xs ${k.level === "block" ? "bg-red-500/10 text-red-700" : "bg-amber-500/10 text-amber-800"}`}>
                       {k.level === "block" ? <ShieldAlert size={13} className="mt-0.5 shrink-0" /> : <AlertTriangle size={13} className="mt-0.5 shrink-0" />}
                       <span><b>{k.rule}</b> · {k.text}</span>
                     </div>
                   ))}
                 </div>
               )}
-              {g.retake_advice && <div className="mt-2 text-xs text-slate-400">📷 {g.retake_advice}</div>}
+              {g.retake_advice && <div className="mt-2 text-xs text-slate-500">📷 {g.retake_advice}</div>}
 
               {g.sellable && g.suggestion && stocked === null && (
                 <div className="mt-4 rounded-xl border border-ink-700 p-4">
                   <div className="label mb-2">Confirm and add to stock</div>
                   <div className="grid grid-cols-3 gap-3">
-                    <label className="block"><div className="mb-1 text-xs text-slate-400">Final grade</div>
+                    <label className="block"><div className="mb-1 text-xs text-slate-500">Final grade</div>
                       <select className="input" value={final.grade} onChange={(e) => setFinal({ ...final, grade: e.target.value })}>
                         {["A", "B", "C"].map((x) => <option key={x}>{x}</option>)}
                       </select>
                     </label>
-                    <label className="block"><div className="mb-1 text-xs text-slate-400">Price {region().symbol}</div>
+                    <label className="block"><div className="mb-1 text-xs text-slate-500">Price {region().symbol}</div>
                       <input type="number" className="input" value={final.price} onChange={(e) => setFinal({ ...final, price: +e.target.value })} />
                     </label>
-                    <label className="block"><div className="mb-1 text-xs text-slate-400">Warranty (mo)</div>
+                    <label className="block"><div className="mb-1 text-xs text-slate-500">Warranty (mo)</div>
                       <input type="number" className="input" value={final.warranty_months} onChange={(e) => setFinal({ ...final, warranty_months: +e.target.value })} />
                     </label>
                   </div>
@@ -262,8 +262,8 @@ export default function Grade() {
               <img src={r.photo} className="h-32 w-full object-cover" alt={r.part_name} loading="lazy" />
               <div className="p-3 text-sm">
                 <div className="flex items-center justify-between"><span className="font-semibold">{r.part_name}</span><span className={`chip ${GRADE_STYLE[r.grade]}`}>{r.grade}</span></div>
-                <div className="text-xs text-slate-400">{r.rooftop} · {r.condition} · {inr(r.price)}{r.qty < 1 ? " · sold" : ""}</div>
-                {r.grading.ai_grade && r.grading.ai_grade !== r.grade && <div className="text-[11px] text-amber-300">AI said {r.grading.ai_grade}; clerk set {r.grade}</div>}
+                <div className="text-xs text-slate-500">{r.rooftop} · {r.condition} · {inr(r.price)}{r.qty < 1 ? " · sold" : ""}</div>
+                {r.grading.ai_grade && r.grading.ai_grade !== r.grade && <div className="text-[11px] text-amber-800">AI said {r.grading.ai_grade}; clerk set {r.grade}</div>}
               </div>
             </div>
           ))}

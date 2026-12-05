@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { canView } from "../access";
 import { MapPin, Truck, Search } from "lucide-react";
 import { api } from "../api";
 import { inr, inrShort, KindBadge, dist } from "../ui";
@@ -24,7 +25,7 @@ export default function Network() {
     return (lat: number, lng: number) => ({ x: 60 + ((lng - minLng) / (maxLng - minLng)) * 480, y: 40 + ((maxLat - lat) / (maxLat - minLat)) * 280 });
   }, [n]);
 
-  if (!n || !proj) return <div className="text-slate-400">Loading…</div>;
+  if (!n || !proj) return <div className="text-slate-500">Loading…</div>;
   const home = n.rooftops.find((r) => r.is_home)!;
   const hp = proj(home.lat, home.lng);
   const totalIdle = n.rooftops.reduce((s, r) => s + r.idle_value, 0);
@@ -42,9 +43,9 @@ export default function Network() {
         <div className="label">Live stock across every rooftop</div>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="mt-1 text-3xl font-extrabold">Parts network</h1>
-          <a href="/grade" className="btn-ghost text-xs">📷 Grade & add a used part</a>
+          {canView("/grade") && <a href="/grade" className="btn-ghost text-xs">📷 Grade & add a used part</a>}
         </div>
-        <p className="mt-1 text-slate-400">PartWise only works because ARC already sees stock at every store in one place. {inrShort(totalIdle)} of {inrShort(totalValue)} stock has had no sale for 12+ months.</p>
+        <p className="mt-1 text-slate-500">PartWise only works because ARC already sees stock at every store in one place. {inrShort(totalIdle)} of {inrShort(totalValue)} stock has had no sale for 12+ months.</p>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[1.3fr_1fr]">
@@ -85,14 +86,14 @@ export default function Network() {
             <button key={r.id} onClick={() => setActive(active === r.id ? null : r.id)} className={`card w-full p-3 text-left transition ${active === r.id ? "border-mint-500" : ""}`}>
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2 font-semibold"><MapPin size={14} className={r.is_home ? "text-mint-400" : "text-slate-500"} />{r.name}</div>
-                <div className="text-xs text-slate-400">{r.is_home ? "home" : dist(r.distance_km)}</div>
+                <div className="text-xs text-slate-500">{r.is_home ? "home" : dist(r.distance_km)}</div>
               </div>
-              <div className="mt-1 flex flex-wrap gap-3 text-xs text-slate-400">
+              <div className="mt-1 flex flex-wrap gap-3 text-xs text-slate-500">
                 <span>{r.units} units</span>
                 <span>new {r.units_by_condition.new}</span>
                 <span className="text-mint-300">reman {r.units_by_condition.remanufactured}</span>
-                <span className="text-emerald-300">recycled {r.units_by_condition.recycled}</span>
-                <span className="ml-auto text-amber-300">idle {inr(r.idle_value)}</span>
+                <span className="text-emerald-800">recycled {r.units_by_condition.recycled}</span>
+                <span className="ml-auto text-amber-800">idle {inr(r.idle_value)}</span>
               </div>
             </button>
           ))}
@@ -105,9 +106,9 @@ export default function Network() {
           {n.transfers.map((t) => (
             <div key={t.id} className="flex flex-wrap justify-between gap-2 border-t border-ink-700 py-2 text-sm">
               <span>{t.part_name}</span>
-              <span className="text-slate-400">{roofName[t.from_rooftop]} → {roofName[t.to_rooftop]}</span>
-              <span className="chip bg-sky-400/90 text-ink-950">{t.status}</span>
-              <span className="text-slate-400">fee {inr(t.fee)}</span>
+              <span className="text-slate-500">{roofName[t.from_rooftop]} → {roofName[t.to_rooftop]}</span>
+              <span className="chip bg-malibu-400/90 text-slate-900">{t.status}</span>
+              <span className="text-slate-500">fee {inr(t.fee)}</span>
             </div>
           ))}
         </div>
@@ -127,13 +128,13 @@ export default function Network() {
               {inv.sort((a, b) => a.part_name.localeCompare(b.part_name)).map((i) => (
                 <tr key={i.id} className="border-t border-ink-800">
                   <td className="py-2">{i.part_name}</td>
-                  <td className="text-slate-400">{roofName[i.rooftop_id]}</td>
+                  <td className="text-slate-500">{roofName[i.rooftop_id]}</td>
                   <td><KindBadge k={i.condition} grade={i.grade} /></td>
                   <td className="text-right">{i.qty}</td>
                   <td className="text-right">{inr(i.price)}</td>
                   <td className="text-right text-mint-400">{i.condition === "new" ? "" : `-${Math.round((1 - i.price / i.new_price) * 100)}%`}</td>
-                  <td className="text-right text-slate-400">{i.warranty_months} mo</td>
-                  <td className={`text-right ${i.days_in_stock > 365 ? "font-semibold text-amber-300" : "text-slate-400"}`}>{i.days_in_stock} d</td>
+                  <td className="text-right text-slate-500">{i.warranty_months} mo</td>
+                  <td className={`text-right ${i.days_in_stock > 365 ? "font-semibold text-amber-800" : "text-slate-500"}`}>{i.days_in_stock} d</td>
                 </tr>
               ))}
             </tbody>

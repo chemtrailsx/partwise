@@ -15,7 +15,7 @@ interface CLine { line_id: number; part: string; decision: string; fixed: boolea
 interface CView {
   ro_id: string; status: string; dealer: string; vehicle: string; customer_first_name: string; green_points: number;
   reward_threshold: number; reward_name: string; lines: CLine[]; ledger: { points: number; co2_kg: number; note: string; created_at: string }[];
-  complaint?: string; summary?: string | null; suspected?: string[]; rooftops?: number;
+  complaint?: string; rooftops?: number;
   lang?: Lang; preferred_lang?: Lang; languages?: Lang[];
   billing?: { gst_parts_pct: number; gst_labour_pct: number };
 }
@@ -49,12 +49,12 @@ export default function Customer() {
   const ready = (d: number) => (d === 0 ? T("ready0") : d === 1 ? T("ready1") : T("readyN", { n: d }));
   const langBar = (
     <div className="mt-3 flex items-center gap-1.5">
-      <Languages size={14} className="text-slate-400" />
+      <Languages size={14} className="text-white/70" />
       {(v?.languages ?? (["en", "hi", "kn"] as Lang[])).map((k) => (
         <button key={k} onClick={() => changeLang(k)}
-          className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${L === k ? "bg-[#5ee3a8] text-[#0f1916]" : "bg-white/10 text-slate-200"}`}>{LANG_NAMES[k]}</button>
+          className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${L === k ? "bg-[#9FF0E8] text-[#007468]" : "bg-white/10 text-slate-200"}`}>{LANG_NAMES[k]}</button>
       ))}
-      {switching && <span className="ml-1 inline-block h-3 w-3 animate-spin rounded-full border-2 border-[#5ee3a8] border-t-transparent" />}
+      {switching && <span className="ml-1 inline-block h-3 w-3 animate-spin rounded-full border-2 border-[#9FF0E8] border-t-transparent" />}
     </div>
   );
 
@@ -81,16 +81,16 @@ export default function Customer() {
 
   if (v.status === "reviewing") return (
     <Shell>
-      <div className="bg-[#0f1916] px-5 pb-6 pt-7 text-white">
-        <div className="text-xs font-semibold uppercase tracking-widest text-[#5ee3a8]">{v.dealer}</div>
+      <div className="bg-[#007468] px-5 pb-6 pt-7 text-white">
+        <div className="text-xs font-semibold uppercase tracking-widest text-[#9FF0E8]">{v.dealer}</div>
         <div className="mt-1 text-2xl font-bold">{T("thanks", { name: v.customer_first_name })}</div>
-        <div className="text-sm text-slate-300">{T("request", { ro: v.ro_id, vehicle: v.vehicle })}</div>
+        <div className="text-sm text-white/85">{T("request", { ro: v.ro_id, vehicle: v.vehicle })}</div>
         {langBar}
       </div>
       <div className="-mt-3 space-y-4 rounded-t-3xl bg-slate-50 px-4 pb-8 pt-5">
         <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
           <div className="flex items-center gap-3">
-            <span className="inline-block h-5 w-5 animate-spin rounded-full border-2 border-[#22a971] border-t-transparent" />
+            <span className="inline-block h-5 w-5 animate-spin rounded-full border-2 border-[#00C3B4] border-t-transparent" />
             <div className="font-bold text-slate-900">{T("preparing")}</div>
           </div>
           <div className="mt-2 text-sm text-slate-600">{T("checking", { n: v.rooftops ?? 6 })}</div>
@@ -98,17 +98,11 @@ export default function Customer() {
         <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
           <div className="text-xs font-semibold uppercase tracking-wider text-slate-400">{T("told_us")}</div>
           <div className="mt-1 text-sm text-slate-700">“{v.complaint}”</div>
-          {v.suspected && v.suspected.length > 0 ? (
-            <>
-              <div className="mt-3 flex items-center gap-1 text-xs font-semibold uppercase tracking-wider text-slate-400"><Sparkles size={12} /> {T("likely")}</div>
-              <div className="mt-1 flex flex-wrap gap-1.5">{v.suspected.map((p, i) => <span key={i} className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-[#17784f]">{partName(L, p)}</span>)}</div>
-              <div className="mt-2 text-[11px] text-slate-400">{T("tech_confirms")}</div>
-            </>
-          ) : <div className="mt-3 text-sm text-slate-500">{T("tech_inspect")}</div>}
+          <div className="mt-3 text-sm text-slate-500">{T("tech_inspect")}</div>
         </div>
-        <div className="rounded-2xl bg-[#0f1916] p-4 text-white">
-          <div className="flex items-center justify-between"><div className="font-bold text-[#5ee3a8]">{T("points", { n: v.green_points })}</div><Leaf className="text-[#5ee3a8]" /></div>
-          <div className="text-xs text-slate-400">{T("earn_toward", { reward: v.reward_name })}</div>
+        <div className="rounded-2xl bg-[#007468] p-4 text-white">
+          <div className="flex items-center justify-between"><div className="font-bold text-[#9FF0E8]">{T("points", { n: v.green_points })}</div><Leaf className="text-[#9FF0E8]" /></div>
+          <div className="text-xs text-white/70">{T("earn_toward", { reward: v.reward_name })}</div>
         </div>
       </div>
     </Shell>
@@ -129,22 +123,22 @@ export default function Customer() {
 
   return (
     <Shell>
-      <div className="bg-[#0f1916] px-5 pb-6 pt-7 text-white">
-        <div className="text-xs font-semibold uppercase tracking-widest text-[#5ee3a8]">{v.dealer}</div>
+      <div className="bg-[#007468] px-5 pb-6 pt-7 text-white">
+        <div className="text-xs font-semibold uppercase tracking-widest text-[#9FF0E8]">{v.dealer}</div>
         <div className="mt-1 text-2xl font-bold">{T("hi", { name: v.customer_first_name })}</div>
-        <div className="text-sm text-slate-300">{T("estimate", { vehicle: v.vehicle, ro: v.ro_id })}</div>
+        <div className="text-sm text-white/85">{T("estimate", { vehicle: v.vehicle, ro: v.ro_id })}</div>
         {langBar}
       </div>
 
       <div className="-mt-3 space-y-4 rounded-t-3xl bg-slate-50 px-4 pb-8 pt-5">
         {done && earned && earned.points > 0 && (
-          <div className="fade-in rounded-2xl bg-[#17784f] p-4 text-center text-white">
+          <div className="fade-in rounded-2xl bg-[#007468] p-4 text-center text-white">
             <div className="text-3xl font-extrabold">{T("earned", { n: earned.points })}</div>
-            <div className="text-sm text-emerald-100">{T("avoided", { kg: earned.co2 })}</div>
+            <div className="text-sm text-white/85">{T("avoided", { kg: earned.co2 })}</div>
           </div>
         )}
         {done && (
-          <div className="flex items-center gap-2 rounded-2xl border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-800">
+          <div className="flex items-center gap-2 rounded-2xl border border-teal-300 bg-teal-50 p-3 text-sm text-teal-800">
             <CheckCircle2 size={18} /> {T("confirmed")}
           </div>
         )}
@@ -176,17 +170,17 @@ export default function Customer() {
                     return (
                       <button key={o.id} disabled={done}
                         onClick={() => setPick({ ...pick, [l.line_id]: o.id })}
-                        className={`w-full rounded-xl border-2 p-3 text-left transition ${on ? (green ? "border-[#22a971] bg-emerald-50" : "border-slate-800 bg-slate-50") : "border-slate-200 bg-white"}`}>
+                        className={`w-full rounded-xl border-2 p-3 text-left transition ${on ? (green ? "border-[#00C3B4] bg-teal-50" : "border-slate-800 bg-slate-50") : "border-slate-200 bg-white"}`}>
                         <div className="flex items-center justify-between">
                           <div className="font-bold text-slate-900">{T(o.kind)}{o.grade ? ` (${T("grade", { g: o.grade })})` : ""} · {inr(o.price)}</div>
-                          <div className={`h-5 w-5 rounded-full border-2 ${on ? "border-[#22a971] bg-[#22a971]" : "border-slate-300"}`} />
+                          <div className={`h-5 w-5 rounded-full border-2 ${on ? "border-[#00C3B4] bg-[#00C3B4]" : "border-slate-300"}`} />
                         </div>
                         <div className="text-sm text-slate-600">
                           {ready(o.wait_days)} · {T("warranty_m", { n: o.warranty_months })}{green ? ` · ${T("co2_saved", { kg: o.co2_saved_kg })}` : ""}
                         </div>
-                        {rec && o.savings_inr > 0 && <div className="mt-1 text-sm font-bold text-[#17784f]">{T("recommended_saves", { amt: inr(o.savings_inr) })}</div>}
+                        {rec && o.savings_inr > 0 && <div className="mt-1 text-sm font-bold text-[#007468]">{T("recommended_saves", { amt: inr(o.savings_inr) })}</div>}
                         {rec && o.savings_inr <= 0 && <div className="mt-1 text-sm font-bold text-slate-700">{T("recommended")}</div>}
-                        {o.green_points > 0 && <div className="mt-1 text-xs font-semibold text-[#22a971]">{T("plus_points", { n: o.green_points })}</div>}
+                        {o.green_points > 0 && <div className="mt-1 text-xs font-semibold text-[#00C3B4]">{T("plus_points", { n: o.green_points })}</div>}
                         {o.photo && (
                           <div className="mt-2 flex items-center gap-2 rounded-lg bg-white/70 p-1.5">
                             <img src={o.photo} alt="The actual part" className="h-14 w-14 rounded-md object-cover" loading="lazy" />
@@ -202,14 +196,14 @@ export default function Customer() {
                   if (!o || done || !["recycled", "remanufactured"].includes(o.kind)) return null;
                   return (
                     <label className="mt-3 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-slate-700">
-                      <input type="checkbox" className="mt-0.5 h-4 w-4 accent-[#17784f]" checked={!!acks[l.line_id]}
+                      <input type="checkbox" className="mt-0.5 h-4 w-4 accent-[#007468]" checked={!!acks[l.line_id]}
                         onChange={(e) => setAcks({ ...acks, [l.line_id]: e.target.checked })} />
                       <span>{T("ack", { kind: T(o.kind).toLowerCase(), grade: o.grade ? ` (${T("grade", { g: o.grade })})` : "", n: o.warranty_months })}</span>
                     </label>
                   );
                 })()}
-                <div className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50/60 p-3 text-sm text-slate-700">
-                  <span className="inline-flex items-center gap-1 font-bold text-[#17784f]"><Sparkles size={13} /> {T("why")}</span> {l.message}
+                <div className="mt-3 rounded-xl border border-teal-200 bg-teal-50/60 p-3 text-sm text-slate-700">
+                  <span className="inline-flex items-center gap-1 font-bold text-[#007468]"><Sparkles size={13} /> {T("why")}</span> {l.message}
                 </div>
               </>
             )}
@@ -225,24 +219,31 @@ export default function Customer() {
               <div className="flex justify-between border-t border-slate-200 pt-1"><span className="font-semibold text-slate-700">{T("grand_total")}</span><span className="text-lg font-bold text-slate-900">{inr(grand)}</span></div>
             </div>
             {missingAck && <div className="mb-2 text-xs text-amber-700">{T("ack_needed")}</div>}
-            <button onClick={confirm} disabled={busy || missingAck} className="w-full rounded-xl bg-[#17784f] py-3 text-base font-bold text-white disabled:opacity-60">
+            <button onClick={confirm} disabled={busy || missingAck} className="w-full rounded-xl bg-[#007468] py-3 text-base font-bold text-white disabled:opacity-60">
               {busy ? T("confirming") : `${T("confirm")}${pendingPts ? ` · +${pendingPts}` : ""}`}
             </button>
           </div>
         )}
 
-        <div className="rounded-2xl bg-[#0f1916] p-4 text-white">
+        <div className="rounded-2xl bg-[#007468] p-4 text-white">
           <div className="flex items-center justify-between">
             <div>
-              <div className="text-lg font-bold text-[#5ee3a8]">{T("points", { n: pts })}</div>
-              <div className="text-sm text-slate-300">{T("next_reward", { a: toward, b: v.reward_threshold })}</div>
+              <div className="text-lg font-bold text-[#9FF0E8]">{T("points", { n: pts })}</div>
+              <div className="text-sm text-white/85">{T("next_reward", { a: toward, b: v.reward_threshold })}</div>
             </div>
-            <Leaf className="text-[#5ee3a8]" size={30} />
+            <Leaf className="text-[#9FF0E8]" size={30} />
           </div>
           <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-700">
             <div className="h-full rounded-full bg-[#3ecf8e] transition-all duration-1000" style={{ width: `${(toward / v.reward_threshold) * 100}%` }} />
           </div>
-          <div className="mt-2 flex items-center gap-1 text-xs text-slate-400"><Gift size={12} /> {v.reward_name}{rewards > 0 ? ` · ${T("unlocked", { n: rewards })}` : ""}</div>
+          <div className="mt-3 flex items-center gap-3 rounded-xl bg-white/10 p-3">
+            <Gift size={24} className="shrink-0 text-[#9FF0E8]" />
+            <div className="min-w-0">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-white/70">{T("reward_at", { n: v.reward_threshold })}</div>
+              <div className="text-sm font-bold">{v.reward_name}</div>
+              <div className="text-xs text-[#9FF0E8]">{rewards > 0 ? T("unlocked", { n: rewards }) : T("reward_to_go", { n: v.reward_threshold - toward })}</div>
+            </div>
+          </div>
         </div>
 
         <div className="text-center text-[11px] text-slate-400">{T("footer")}</div>

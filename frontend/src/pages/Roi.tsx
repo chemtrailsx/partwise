@@ -37,7 +37,7 @@ export default function Roi() {
       <div>
         <div className="label">Business case, with the working shown</div>
         <h1 className="mt-1 flex items-center gap-2 text-3xl font-extrabold"><Calculator className="text-mint-400" /> ROI calculator</h1>
-        <p className="mt-1 text-slate-400">Change any input. Defaults are assumptions to be replaced with a pilot dealer's real numbers; the idle-stock share comes from the range in our deck (2–40% of parts inventory unsold for 12+ months).</p>
+        <p className="mt-1 text-slate-500">Change any input. Defaults are assumptions to be replaced with a pilot dealer's real numbers; the idle-stock share comes from the range in our deck (2–40% of parts inventory unsold for 12+ months).</p>
       </div>
       <div className="grid gap-4 xl:grid-cols-[380px_1fr]">
         <div className="card grid grid-cols-2 gap-3 p-5">
@@ -74,7 +74,7 @@ export default function Roi() {
 function Field({ label, v, set, step = 1, note }: { label: string; v: number; set: (n: number) => void; step?: number; note?: string }) {
   return (
     <label className="block">
-      <div className="mb-1 text-xs text-slate-400">{label}</div>
+      <div className="mb-1 text-xs text-slate-500">{label}</div>
       <input type="number" step={step} className="input" value={v} onChange={(e) => set(+e.target.value)} />
       {note && <div className="mt-0.5 text-[10px] text-slate-500">{note}</div>}
     </label>
@@ -85,7 +85,7 @@ function Line({ k, f, v, big }: { k: string; f: string; v: string; big?: boolean
   return (
     <div className="flex items-baseline justify-between gap-3 border-t border-ink-800 py-2">
       <div><div className={big ? "font-bold" : "text-sm"}>{k}</div><div className="font-mono text-[11px] text-slate-500">{f}</div></div>
-      <div className={`shrink-0 font-bold ${big ? "text-2xl text-mint-400" : "text-slate-100"}`}>{v}</div>
+      <div className={`shrink-0 font-bold ${big ? "text-2xl text-mint-400" : "text-slate-900"}`}>{v}</div>
     </div>
   );
 }

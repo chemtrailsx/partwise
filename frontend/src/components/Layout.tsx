@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { Navigate, NavLink, Outlet, useNavigate } from "react-router-dom";
-import { ClipboardList, LayoutDashboard, Network, SlidersHorizontal, ScrollText, RotateCcw, Sparkles, Leaf, Smartphone, Camera, Store, FileText, LogOut, UserCircle2, Lightbulb, Calculator, ClipboardCheck, Presentation } from "lucide-react";
+import { Navigate, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { ClipboardList, LayoutDashboard, Network, SlidersHorizontal, ScrollText, RotateCcw, Leaf, Smartphone, Camera, Store, FileText, LogOut, UserCircle2, Lightbulb, Calculator, ClipboardCheck, Presentation } from "lucide-react";
+import { canView, homePath } from "../access";
 import { api, can, clearSession, currentToken, currentUser, setSession, type Me, type Meta } from "../api";
 
 const NAV = [
@@ -15,18 +16,16 @@ const NAV = [
   { to: "/how", label: "How it works", icon: Lightbulb },
   { to: "/roi", label: "ROI calculator", icon: Calculator },
 ];
-// Presenter mode keeps the story tight: these pages stay in the sidebar, the rest fold under "More".
-const PRESENTER_NAV = ["/ros", "/dashboard", "/how", "/roi"];
 
 export default function Layout() {
   const [meta, setMeta] = useState<Meta | null>(null);
-  const [showAll, setShowAll] = useState(false);
   useEffect(() => {
     document.documentElement.style.fontSize = meta?.presenter ? "17px" : "";
   }, [meta?.presenter]);
   const [resetting, setResetting] = useState(false);
   const [demoUsers, setDemoUsers] = useState<{ username: string; name: string; role_label: string }[]>([]);
   const nav = useNavigate();
+  const loc = useLocation();
   const me = currentUser();
 
   useEffect(() => {
@@ -35,6 +34,7 @@ export default function Layout() {
   }, []);
 
   if (!currentToken()) return <Navigate to="/login" replace />;
+  if (!canView(loc.pathname)) return <Navigate to={homePath()} replace />;  // a page that is not this role's
 
   async function switchTo(username: string) {
     const r = await api.post<{ token: string; user: Me }>("/api/auth/switch", { username });
@@ -60,44 +60,36 @@ export default function Layout() {
     window.location.reload();
   }
   const presenter = !!meta?.presenter;
-  const shown = presenter && !showAll ? NAV.filter((n) => PRESENTER_NAV.includes(n.to)) : NAV;
+  const allowed = NAV.filter((n) => canView(n.to));
+  const shown = allowed;
 
   return (
     <div className="flex min-h-full">
-      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col overflow-y-auto overscroll-contain border-r border-ink-700 bg-ink-900/60 p-4 md:flex print:!hidden">
+      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col overflow-y-auto overscroll-contain border-r border-ink-700 bg-ink-850 p-4 md:flex print:!hidden">
         <div className="mb-1 flex items-center gap-2 px-2">
-          <div className="grid h-8 w-8 place-items-center rounded-lg bg-mint-500 text-ink-950"><Leaf size={18} strokeWidth={2.5} /></div>
+          <div className="grid h-8 w-8 place-items-center rounded-lg bg-mint-500 text-slate-900"><Leaf size={18} strokeWidth={2.5} /></div>
           <div className="text-xl font-extrabold tracking-tight">Part<span className="text-mint-400">Wise</span></div>
         </div>
         <div className="mb-6 px-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-slate-500">for Tekion ARC</div>
         <nav className="flex flex-col gap-1">
           {shown.map(({ to, label, icon: I }) => (
             <NavLink key={to} to={to}
-              className={({ isActive }) => `flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition ${isActive ? "bg-mint-500/15 text-mint-300" : "text-slate-300 hover:bg-ink-800"}`}>
+              className={({ isActive }) => `flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition ${isActive ? "bg-mint-500/15 text-mint-300" : "text-slate-700 hover:bg-ink-800"}`}>
               <I size={17} /> {label}
             </NavLink>
           ))}
         </nav>
-        {presenter && (
-          <button onClick={() => setShowAll(!showAll)} className="mt-1 px-3 text-left text-xs text-slate-500 hover:text-slate-300">{showAll ? "▴ Fewer pages" : `▾ More pages (${NAV.length - PRESENTER_NAV.length})`}</button>
-        )}
         <a href="/book" target="_blank" className="mt-4 flex items-center gap-3 rounded-xl border border-dashed border-mint-700 px-3 py-2 text-sm font-medium text-mint-300 hover:bg-mint-500/10">
           <Smartphone size={17} /> Customer booking page ↗
         </a>
-        <a href="/survey" target="_blank" className="mt-1.5 flex items-center gap-3 rounded-xl px-3 py-1.5 text-xs text-slate-400 hover:bg-ink-800">
+        <a href="/survey" target="_blank" className="mt-1.5 flex items-center gap-3 rounded-xl px-3 py-1.5 text-xs text-slate-500 hover:bg-ink-800">
           <ClipboardCheck size={15} /> Validation survey ↗
         </a>
         <div className="mt-auto space-y-3 pt-4">
           {meta && (
-            <div className="rounded-xl border border-ink-700 p-3 text-xs text-slate-400">
-              <div className="font-semibold text-slate-200">{meta.dealer_group} <span className="text-slate-500">· {meta.region?.code === "US" ? "US" : "India"}</span></div>
+            <div className="rounded-xl border border-ink-700 p-3 text-xs text-slate-500">
+              <div className="font-semibold text-slate-800">{meta.dealer_group} <span className="text-slate-500">· {meta.region?.code === "US" ? "US" : "India"}</span></div>
               <div>Rooftop: {meta.home.short}</div>
-              <div>{meta.rooftops.length} rooftops connected</div>
-              <div className="mt-2 flex items-center gap-1">
-                <Sparkles size={12} className={meta.llm.mode === "llm" ? "text-mint-400" : "text-slate-500"} />
-                {meta.llm.mode === "llm" ? `${meta.llm.provider} · ${meta.llm.model}` : "AI: offline mode (no key)"}
-              </div>
-              <div>Rules v{meta.rules_version}</div>
             </div>
           )}
           {me && (
@@ -105,10 +97,10 @@ export default function Layout() {
               <div className="flex items-center gap-2">
                 <UserCircle2 size={16} className="text-mint-300" />
                 <div className="min-w-0 flex-1">
-                  <div className="truncate font-semibold text-slate-100">{me.name}</div>
-                  <div className="text-slate-400">{me.role_label}</div>
+                  <div className="truncate font-semibold text-slate-900">{me.name}</div>
+                  <div className="text-slate-500">{me.role_label}</div>
                 </div>
-                <button onClick={signOut} title="Sign out" className="text-slate-400 hover:text-white"><LogOut size={15} /></button>
+                <button onClick={signOut} title="Sign out" className="text-slate-500 hover:text-slate-900"><LogOut size={15} /></button>
               </div>
               {demoUsers.length > 0 && (
                 <select className="input mt-2 py-1 text-xs" value={me.username} onChange={(e) => switchTo(e.target.value)} title="Demo: switch role">
@@ -136,7 +128,7 @@ export default function Layout() {
           <div className="text-lg font-extrabold">Part<span className="text-mint-400">Wise</span></div>
           <select className="input w-auto" onChange={(e) => nav(e.target.value)} defaultValue="">
             <option value="" disabled>Menu</option>
-            {NAV.map((n) => <option key={n.to} value={n.to}>{n.label}</option>)}
+            {allowed.map((n) => <option key={n.to} value={n.to}>{n.label}</option>)}
           </select>
         </header>
         <main className="mx-auto max-w-[1400px] p-4 md:p-8 print:max-w-none print:p-0">

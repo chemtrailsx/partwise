@@ -59,28 +59,28 @@ export default function Book() {
   return (
     <div className="min-h-full bg-slate-50 text-slate-900">
       <div className="mx-auto max-w-md">
-        <div className="bg-[#0f1916] px-5 pb-8 pt-7 text-white">
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-[#5ee3a8]"><Leaf size={14} /> {region().dealer_group.replace(" Group", "")} · Book a service</div>
+        <div className="bg-[#007468] px-5 pb-8 pt-7 text-white">
+          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-[#9FF0E8]"><Leaf size={14} /> {region().dealer_group.replace(" Group", "")} · Book a service</div>
           <div className="mt-2 text-2xl font-bold">What's wrong with your car?</div>
-          <div className="mt-1 text-sm text-slate-300">Tell us in your own words. We'll check parts across all our stores and send you options, including cheaper, greener ones where they're safe.</div>
+          <div className="mt-1 text-sm text-white/85">Tell us what's wrong, then bring your car in. Our technician will inspect it and we'll send you options, including cheaper, greener ones where they're safe.</div>
         </div>
 
         <div className="-mt-4 space-y-4 rounded-t-3xl bg-slate-50 px-4 pb-10 pt-5">
           <Card title="Describe the problem" icon={<Wrench size={16} />}>
             {voiceOn && <VoiceInput onTranscript={(t) => { setVoice(t); setComplaint(t.text); }} />}
             {voice && (
-              <div className="mb-2 rounded-xl bg-emerald-50 p-2.5 text-xs text-slate-600">
-                <div className="flex items-center gap-1 font-semibold text-[#17784f]"><Mic size={12} /> Voice note · heard in {voice.language}</div>
+              <div className="mb-2 rounded-xl bg-teal-50 p-2.5 text-xs text-slate-600">
+                <div className="flex items-center gap-1 font-semibold text-[#007468]"><Mic size={12} /> Voice note · heard in {voice.language}</div>
                 {!isEnglish && voice.text === complaint && <div className="mt-1"><span className="font-semibold">English:</span> {voice.english}</div>}
                 <div className="mt-1 text-slate-400">Check the text below and fix anything we misheard.</div>
               </div>
             )}
             <textarea value={complaint} onChange={(e) => setComplaint(e.target.value)} rows={5} maxLength={2000}
               placeholder="e.g. The car makes a clicking noise and won't start…"
-              className="w-full rounded-xl border border-slate-300 bg-white p-3 text-sm outline-none focus:border-[#22a971]" />
+              className="w-full rounded-xl border border-slate-300 bg-white p-3 text-sm outline-none focus:border-[#00C3B4]" />
             <div className="mt-2 flex flex-wrap gap-1.5">
               {EXAMPLES.map((e, i) => (
-                <button key={i} type="button" onClick={() => setComplaint(e)} className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] text-slate-600 hover:bg-emerald-50">Example {i + 1}</button>
+                <button key={i} type="button" onClick={() => setComplaint(e)} className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] text-slate-600 hover:bg-teal-50">Example {i + 1}</button>
               ))}
             </div>
             <div className="mt-2 flex items-center gap-1 text-[11px] text-slate-500"><Sparkles size={11} /> AI suggests likely parts; a technician confirms before any quote.</div>
@@ -96,7 +96,7 @@ export default function Book() {
               </In>
               <In label="Factory warranty ends (leave blank if unsure)" span><input type="date" className="inp" value={f.factory_warranty_until} onChange={(e) => set("factory_warranty_until", e.target.value)} /></In>
             </div>
-            <label className="mt-3 flex items-center gap-2 text-sm"><input type="checkbox" className="accent-[#22a971]" checked={f.ext_warranty_active} onChange={(e) => set("ext_warranty_active", e.target.checked)} /> I have an extended warranty</label>
+            <label className="mt-3 flex items-center gap-2 text-sm"><input type="checkbox" className="accent-[#00C3B4]" checked={f.ext_warranty_active} onChange={(e) => set("ext_warranty_active", e.target.checked)} /> I have an extended warranty</label>
             {f.ext_warranty_active && (
               <div className="mt-2 space-y-2 rounded-xl bg-slate-50 p-3">
                 <In label="Extended warranty ends"><input type="date" className="inp" value={f.ext_warranty_until} onChange={(e) => set("ext_warranty_until", e.target.value)} /></In>
@@ -104,7 +104,7 @@ export default function Book() {
                 <div className="flex flex-wrap gap-2">
                   {CATS.map(([k, l]) => (
                     <label key={k} className="flex items-center gap-1 text-xs">
-                      <input type="checkbox" className="accent-[#22a971]" checked={f.ext_warranty_categories.includes(k)}
+                      <input type="checkbox" className="accent-[#00C3B4]" checked={f.ext_warranty_categories.includes(k)}
                         onChange={(e) => set("ext_warranty_categories", e.target.checked ? [...f.ext_warranty_categories, k] : f.ext_warranty_categories.filter((x) => x !== k))} />{l}
                     </label>
                   ))}
@@ -122,12 +122,12 @@ export default function Book() {
           </Card>
 
           {err && <div className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{err}</div>}
-          <button onClick={submit} disabled={!ready || busy} className="w-full rounded-xl bg-[#17784f] py-3.5 text-base font-bold text-white disabled:opacity-50">
+          <button onClick={submit} disabled={!ready || busy} className="w-full rounded-xl bg-[#007468] py-3.5 text-base font-bold text-white disabled:opacity-50">
             {busy ? "Sending…" : "Send to my service advisor"}
           </button>
         </div>
       </div>
-      <style>{`.inp{width:100%;border-radius:.75rem;border:1px solid #cbd5e1;background:#fff;padding:.55rem .75rem;font-size:.875rem;outline:none;color:#0f172a}.inp:focus{border-color:#22a971}`}</style>
+      <style>{`.inp{width:100%;border-radius:.75rem;border:1px solid #cbd5e1;background:#fff;padding:.55rem .75rem;font-size:.875rem;outline:none;color:#0f172a}.inp:focus{border-color:#00C3B4}`}</style>
     </div>
   );
 }

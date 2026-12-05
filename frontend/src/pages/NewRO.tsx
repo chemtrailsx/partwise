@@ -43,7 +43,7 @@ export default function NewRO() {
 
   return (
     <div className="fade-in mx-auto max-w-3xl space-y-6">
-      <Link to="/ros" className="inline-flex items-center gap-1 text-sm text-slate-400 hover:text-white"><ArrowLeft size={14} /> Back</Link>
+      <Link to="/ros" className="inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-900"><ArrowLeft size={14} /> Back</Link>
       <div>
         <div className="label">Simulates a new repair order arriving from Tekion ARC</div>
         <h1 className="mt-1 text-3xl font-extrabold">New repair order</h1>
@@ -99,13 +99,13 @@ export default function NewRO() {
         {lines.length === 0 && <div className="text-sm text-slate-500">Add at least one part.</div>}
         {lines.map((p, i) => (
           <div key={i} className="flex items-center justify-between rounded-xl bg-ink-850 px-3 py-2 text-sm">
-            <span className="flex items-center gap-2">{pmap[p]?.safety_critical ? <ShieldAlert size={14} className="text-sky-400" /> : null}{pmap[p]?.name}</span>
-            <span className="flex items-center gap-3 text-slate-400">{inr(pmap[p]?.new_price ?? 0)}<button onClick={() => setLines(lines.filter((_, j) => j !== i))}><Trash2 size={14} /></button></span>
+            <span className="flex items-center gap-2">{pmap[p]?.safety_critical ? <ShieldAlert size={14} className="text-malibu-700" /> : null}{pmap[p]?.name}</span>
+            <span className="flex items-center gap-3 text-slate-500">{inr(pmap[p]?.new_price ?? 0)}<button onClick={() => setLines(lines.filter((_, j) => j !== i))}><Trash2 size={14} /></button></span>
           </div>
         ))}
       </div>
 
-      {err && <div className="rounded-xl border border-red-500/40 bg-red-500/10 p-3 text-sm text-red-200">{err}</div>}
+      {err && <div className="rounded-xl border border-red-500/40 bg-red-500/10 p-3 text-sm text-red-700">{err}</div>}
       <button onClick={submit} disabled={busy || !lines.length} className="btn-primary w-full py-3 text-base">{busy ? <Spinner /> : <Zap size={18} />} Create & run PartWise</button>
     </div>
   );

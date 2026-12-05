@@ -7,18 +7,30 @@ import { inr } from "../ui";
 interface Ev { id: number; ts: string; ro_id: string | null; actor: string; event: string; detail: Record<string, any> }
 
 const COLOR: Record<string, string> = {
-  RULES_EVALUATED: "bg-amber-400/90 text-ink-950",
-  OPTIONS_SCORED: "bg-sky-400/90 text-ink-950",
+  RULES_EVALUATED: "bg-amber-400/90 text-slate-900",
+  OPTIONS_SCORED: "bg-malibu-400/90 text-slate-900",
   EXPLANATION_GENERATED: "bg-mint-500/20 text-mint-300",
-  ADVISOR_APPROVED: "bg-mint-500 text-ink-950",
-  ADVISOR_OVERRIDE: "bg-orange-400 text-ink-950",
+  ADVISOR_APPROVED: "bg-mint-500 text-slate-900",
+  ADVISOR_OVERRIDE: "bg-orange-400 text-slate-900",
   SMS_SENT: "bg-slate-600 text-white",
-  CUSTOMER_CHOSE: "bg-mint-500 text-ink-950",
-  TRANSFER_REQUESTED: "bg-violet-400 text-ink-950",
-  ARC_WRITEBACK: "bg-violet-900 text-violet-100",
-  POINTS_AWARDED: "bg-emerald-300 text-ink-950",
-  RULES_PUBLISHED: "bg-amber-300 text-ink-950",
+  CUSTOMER_CHOSE: "bg-mint-500 text-slate-900",
+  TRANSFER_REQUESTED: "bg-violet-400 text-slate-900",
+  ARC_WRITEBACK: "bg-violet-100 text-violet-800",
+  POINTS_AWARDED: "bg-emerald-300 text-slate-900",
+  RULES_PUBLISHED: "bg-amber-300 text-slate-900",
 };
+
+const label = (k: string) => k.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
+const title = (ev: string) => label(ev.toLowerCase());
+
+/** Plain-text view of a value, so details never show as raw JSON. */
+function fmt(v: any): string {
+  if (v === null || v === undefined || v === "") return "—";
+  if (typeof v === "boolean") return v ? "Yes" : "No";
+  if (Array.isArray(v)) return v.map(fmt).join(", ");
+  if (typeof v === "object") return Object.entries(v).map(([k, x]) => `${label(k)}: ${fmt(x)}`).join(" · ");
+  return String(v);
+}
 
 function summary(e: Ev): string {
   const d = e.detail;
@@ -32,7 +44,20 @@ function summary(e: Ev): string {
     case "TRANSFER_REQUESTED": return `${d.part}: ${d.from} → ${d.to}, fee ${inr(d.fee)}`;
     case "ARC_WRITEBACK": return `${d.endpoint} · ${d.part_source} · ${inr(d.price)}`;
     case "POINTS_AWARDED": return `+${d.points} points for ${d.co2_kg} kg CO₂ avoided`;
-    default: return JSON.stringify(d);
+    case "SIGNED_IN": return `Signed in as ${d.role}`;
+    case "PRESENTER_MODE": return `Presenter mode ${d.on ? "on" : "off"}`;
+    case "RO_CREATED": return `Repair order created with ${d.lines?.length ?? 0} part line(s)`;
+    case "ONLINE_BOOKING": return `Customer booked online${d.voice ? " by voice" : ""}`;
+    case "LINE_ADDED": return `Added ${d.part}`;
+    case "LINE_REMOVED": return `Removed ${d.part}`;
+    case "PART_ADDED": return `New part in catalogue: ${d.name}`;
+    case "SMS_SENT": return `Estimate link sent to the customer (${d.status})`;
+    case "CUSTOMER_ACKNOWLEDGED": return `${d.part}: customer confirmed they understand it is a used part`;
+    case "TECH_CONFIRMED": return `Technician confirmed ${d.part}${d.note ? `: ${d.note}` : ""}`;
+    case "TECH_REJECTED_LINE": return `Technician rejected ${d.part}${d.note ? `: ${d.note}` : ""}`;
+    case "RULES_PUBLISHED": return `Rules version ${d.version} published${d.note ? `: ${d.note}` : ""}`;
+    case "DEMO_SEEDED": return "Demo data loaded";
+    default: return Object.entries(d).filter(([, v]) => typeof v !== "object").map(([k, v]) => `${label(k)}: ${v}`).join(" · ") || "—";
   }
 }
 
@@ -55,18 +80,26 @@ export default function Audit() {
           onKeyDown={(e) => { if (e.key === "Enter") setSp((e.target as HTMLInputElement).value ? { ro: (e.target as HTMLInputElement).value.trim() } : {}); }} />
       </div>
       <div className="card divide-y divide-ink-800">
-        {!evs && <div className="p-5 text-slate-400">Loading…</div>}
-        {evs?.length === 0 && <div className="flex items-center gap-2 p-5 text-slate-400"><ScrollText size={16} /> No events yet. Run PartWise on a repair order.</div>}
+        {!evs && <div className="p-5 text-slate-500">Loading…</div>}
+        {evs?.length === 0 && <div className="flex items-center gap-2 p-5 text-slate-500"><ScrollText size={16} /> No events yet. Run PartWise on a repair order.</div>}
         {evs?.map((e) => (
           <button key={e.id} onClick={() => setOpen(open === e.id ? null : e.id)} className="block w-full px-4 py-3 text-left hover:bg-ink-850">
             <div className="flex flex-wrap items-center gap-3 text-sm">
               <span className="w-36 shrink-0 font-mono text-xs text-slate-500">{e.ts.replace("T", " ")}</span>
-              <span className={`chip ${COLOR[e.event] ?? "bg-ink-700 text-slate-300"}`}>{e.event}</span>
-              {e.ro_id && <span className="text-xs font-semibold text-slate-300">{e.ro_id}</span>}
+              <span className={`chip ${COLOR[e.event] ?? "bg-ink-700 text-slate-700"}`}>{title(e.event)}</span>
+              {e.ro_id && <span className="text-xs font-semibold text-slate-700">{e.ro_id}</span>}
               <span className="text-xs text-slate-500">{e.actor}</span>
-              <span className="min-w-0 flex-1 truncate text-slate-300">{summary(e)}</span>
+              <span className="min-w-0 flex-1 truncate text-slate-700">{summary(e)}</span>
             </div>
-            {open === e.id && <pre className="mt-2 overflow-auto rounded-lg bg-ink-950 p-3 text-[11px] text-slate-300">{JSON.stringify(e.detail, null, 2)}</pre>}
+            {open === e.id && <dl className="mt-2 space-y-1.5 rounded-lg bg-ink-850 p-3 text-xs">
+                {Object.entries(e.detail).map(([k, v]) => (
+                  <div key={k} className="grid gap-x-3 sm:grid-cols-[10rem_1fr]">
+                    <dt className="font-semibold text-slate-500">{label(k)}</dt>
+                    <dd className="break-words text-slate-800">{Array.isArray(v) && v.some((x) => typeof x === "object")
+                      ? <ul className="space-y-0.5">{v.map((x, i) => <li key={i}>{fmt(x)}</li>)}</ul> : fmt(v)}</dd>
+                  </div>
+                ))}
+              </dl>}
           </button>
         ))}
       </div>

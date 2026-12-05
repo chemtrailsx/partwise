@@ -74,7 +74,7 @@ export default function VoiceInput({ onTranscript }: { onTranscript: (t: Transcr
     <div className="mb-3">
       {state === "idle" && (
         <button type="button" onClick={start}
-          className="flex w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed border-[#22a971] bg-emerald-50 py-3 text-sm font-semibold text-[#17784f]">
+          className="flex w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed border-[#00C3B4] bg-teal-50 py-3 text-sm font-semibold text-[#007468]">
           <Mic size={18} /> Tap to speak: any language
         </button>
       )}

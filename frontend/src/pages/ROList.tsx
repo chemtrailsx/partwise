@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Plus, Car, ChevronRight, Zap, PackageSearch } from "lucide-react";
+import { Plus, Car, ChevronRight, ChevronDown, Zap, PackageSearch } from "lucide-react";
 import { api, can, type ROSummary } from "../api";
 import { DecisionChip, StatusPill, inr, Stat, Spinner, dist, odo } from "../ui";
 
@@ -11,6 +11,8 @@ export default function ROList() {
   const [ros, setRos] = useState<ROSummary[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [idle, setIdle] = useState<IdleResp | null>(null);
+  const [idleOpen, setIdleOpen] = useState(false);
+  const [idleRow, setIdleRow] = useState<string | null>(null);
 
   const load = () => {
     api.get<IdleResp>("/api/idle-matches").then(setIdle).catch(() => {});
@@ -31,7 +33,7 @@ export default function ROList() {
     } finally { setBusy(false); }
   }
 
-  if (!ros) return <div className="text-slate-400">Loading repair orders…</div>;
+  if (!ros) return <div className="text-slate-500">Loading repair orders…</div>;
   const open = ros.filter((r) => r.status === "open").length;
   const savings = ros.reduce((s, r) => s + r.potential_savings, 0);
   const co2 = ros.reduce((s, r) => s + r.potential_co2, 0);
@@ -42,7 +44,7 @@ export default function ROList() {
         <div>
           <div className="label">Advisor Console · Today</div>
           <h1 className="mt-1 text-3xl font-extrabold">Repair orders</h1>
-          <p className="mt-1 text-slate-400">Every part line is checked against live stock at all rooftops before the customer sees a quote.</p>
+          <p className="mt-1 text-slate-500">Every part line is checked against live stock at all rooftops before the customer sees a quote.</p>
         </div>
         <div className="flex gap-2">
           {open > 0 && can("advisor") && (
@@ -64,38 +66,55 @@ export default function ROList() {
       {idle && idle.count > 0 && (
         <div className="card border-amber-500/40 p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 font-semibold"><PackageSearch size={18} className="text-amber-300" /> {idle.count} unsold parts (12+ months) match today's repair orders · {inr(idle.idle_value)} of idle stock</div>
-            <span className="text-xs text-slate-400">Fit these first: the customer saves, and dead stock becomes a sale.</span>
+            <div className="flex items-center gap-2 font-semibold"><PackageSearch size={18} className="text-amber-800" /> {idle.count} unsold parts match today's repair orders · {inr(idle.idle_value)} idle stock</div>
+            <button onClick={() => setIdleOpen(!idleOpen)} className="flex items-center gap-1 text-xs font-semibold text-mint-300 hover:underline">
+              {idleOpen ? "Hide" : "Click here to view"} <ChevronDown size={14} className={idleOpen ? "rotate-180" : ""} />
+            </button>
           </div>
-          <div className="mt-3 grid gap-2 md:grid-cols-2 xl:grid-cols-3">
-            {idle.matches.slice(0, 6).map((m) => (
-              <Link key={`${m.ro_id}-${m.inventory_id}`} to={`/ros/${m.ro_id}`} className="rounded-xl bg-ink-850 p-3 text-sm hover:bg-ink-800">
-                <div className="flex justify-between"><span className="font-semibold">{m.part}</span><span className="text-amber-300">{Math.round(m.days_in_stock / 30)} mo idle</span></div>
-                <div className="text-xs text-slate-400">{m.ro_id} · {m.vehicle} · {m.customer}</div>
-                <div className="mt-1 text-xs text-slate-300">{m.condition} {m.grade ? `grade ${m.grade}` : ""} at {m.rooftop}{m.distance_km ? ` (${dist(m.distance_km)})` : ""} · {inr(m.price)} · saves {inr(m.savings)}</div>
-              </Link>
-            ))}
-          </div>
+          {idleOpen && (
+            <div className="mt-3 divide-y divide-ink-700 rounded-xl border border-ink-700">
+              {idle.matches.map((m) => {
+                const key = `${m.ro_id}-${m.inventory_id}`;
+                const on = idleRow === key;
+                return (
+                  <div key={key}>
+                    <button onClick={() => setIdleRow(on ? null : key)} className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm hover:bg-ink-850">
+                      <span className="font-semibold">{m.customer} <span className="font-normal text-slate-500">· {m.part}</span></span>
+                      <ChevronDown size={14} className={`shrink-0 text-slate-500 ${on ? "rotate-180" : ""}`} />
+                    </button>
+                    {on && (
+                      <div className="space-y-1 bg-ink-850 px-3 py-2 text-xs text-slate-700">
+                        <div>{m.ro_id} · {m.vehicle} · idle {Math.round(m.days_in_stock / 30)} months</div>
+                        <div>{m.condition} {m.grade ? `grade ${m.grade}` : ""} at {m.rooftop}{m.distance_km ? ` (${dist(m.distance_km)})` : ""} · {inr(m.price)} · saves {inr(m.savings)}</div>
+                        <Link to={`/ros/${m.ro_id}`} className="inline-block font-semibold text-mint-300 hover:underline">Open repair order →</Link>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
 
       <div className="space-y-3">
         {ros.map((r) => (
           <Link key={r.id} to={`/ros/${r.id}`} className="card group flex flex-wrap items-center gap-4 p-4 transition hover:border-mint-600">
-            <div className="grid h-11 w-11 place-items-center rounded-xl bg-ink-800 text-slate-300"><Car size={20} /></div>
+            <div className="grid h-11 w-11 place-items-center rounded-xl bg-ink-800 text-slate-700"><Car size={20} /></div>
             <div className="min-w-[220px] flex-1">
               <div className="flex items-center gap-2">
                 <span className="font-bold">{r.id}</span>
                 <StatusPill s={r.status} />
                 {r.source === "customer" && <span className="chip bg-mint-500/15 text-mint-300">ONLINE BOOKING</span>}
+                {r.awaiting_inspection && <span className="chip bg-amber-400/20 text-amber-800">AWAITING INSPECTION</span>}
               </div>
-              <div className="text-sm text-slate-300">{r.year} {r.make_model} · {odo(r.km)} · {r.customer_name}</div>
+              <div className="text-sm text-slate-700">{r.year} {r.make_model} · {odo(r.km)} · {r.customer_name}</div>
               <div className="text-xs text-slate-500">{r.complaint}</div>
             </div>
             <div className="flex max-w-[460px] flex-wrap gap-1.5">
               {r.decisions.length
                 ? r.decisions.map((d, i) => <DecisionChip key={i} d={d} />)
-                : r.parts.map((p) => <span key={p} className="chip bg-ink-800 text-slate-300">{p}</span>)}
+                : r.parts.length === 0 ? <span className="text-xs text-slate-500">No parts entered yet</span> : r.parts.map((p) => <span key={p} className="chip bg-ink-800 text-slate-700">{p}</span>)}
             </div>
             <div className="w-28 text-right">
               {r.potential_savings > 0 ? (

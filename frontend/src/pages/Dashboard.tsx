@@ -23,7 +23,7 @@ interface Survey {
 
 const tip = { contentStyle: { background: "#13201c", border: "1px solid #2e463d", borderRadius: 12, fontSize: 12 }, labelStyle: { color: "#cbd5e1" } };
 const MIX_LABEL: Record<string, string> = { NEW_ONLY: "Safety: new only", WARRANTY: "Warranty covered", RECYCLED_RECOMMENDED: "Recycled recommended", NEW_RECOMMENDED: "New recommended" };
-const MIX_COLOR: Record<string, string> = { NEW_ONLY: "bg-sky-400", WARRANTY: "bg-violet-400", RECYCLED_RECOMMENDED: "bg-mint-500", NEW_RECOMMENDED: "bg-slate-400" };
+const MIX_COLOR: Record<string, string> = { NEW_ONLY: "bg-malibu-400", WARRANTY: "bg-violet-400", RECYCLED_RECOMMENDED: "bg-mint-500", NEW_RECOMMENDED: "bg-slate-400" };
 
 export default function Dashboard() {
   const [d, setD] = useState<Dash | null>(null);
@@ -31,7 +31,7 @@ export default function Dashboard() {
   const [sv, setSv] = useState<Survey | null>(null);
   useEffect(() => { api.get<Survey>("/api/survey/summary").then(setSv).catch(() => {}); }, []);
   useEffect(() => { api.get<Dash>(`/api/dashboard?days=${days}`).then(setD); }, [days]);
-  if (!d) return <div className="text-slate-400">Loading…</div>;
+  if (!d) return <div className="text-slate-500">Loading…</div>;
   const k = d.kpis;
   const mixTotal = d.decision_mix.reduce((s, m) => s + m.count, 0);
   const trees = Math.round(k.co2_saved_kg / 21);
@@ -51,7 +51,7 @@ export default function Dashboard() {
         <div>
           <div className="label">{region().dealer_group} · pilot metrics</div>
           <h1 className="mt-1 text-3xl font-extrabold">Impact dashboard</h1>
-          <p className="mt-1 text-slate-400">The four pilot measures: recycled uptake, {region().symbol} saved per RO, wait days avoided, kg CO₂ avoided.</p>
+          <p className="mt-1 text-slate-500">The four pilot measures: recycled uptake, {region().symbol} saved per RO, wait days avoided, kg CO₂ avoided.</p>
         </div>
         <div className="flex gap-2">
           {[30, 90].map((n) => (
@@ -81,11 +81,11 @@ export default function Dashboard() {
 
       <div className="card p-5">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <div className="font-bold">Real evidence: validation survey {sv ? <span className="text-sm font-normal text-slate-400">· {sv.n} real responses (not simulated)</span> : null}</div>
+          <div className="font-bold">Real evidence: validation survey {sv ? <span className="text-sm font-normal text-slate-500">· {sv.n} real responses (not simulated)</span> : null}</div>
           <a href="/survey" target="_blank" className="btn-ghost text-xs">Open survey to share ↗</a>
         </div>
         {!sv || sv.n === 0 ? (
-          <div className="text-sm text-slate-400">No answers yet. Share <code className="text-mint-300">{location.origin}/survey</code> with service advisors, parts managers and car owners: it takes a minute, and the results appear here.</div>
+          <div className="text-sm text-slate-500">No answers yet. Share <code className="text-mint-300">{location.origin}/survey</code> with service advisors, parts managers and car owners: it takes a minute, and the results appear here.</div>
         ) : (
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Stat label="Would accept remanufactured" value={`${Math.round((sv.accept_reman.yes + sv.accept_reman.maybe) * 100)}%`} sub={`${Math.round(sv.accept_reman.yes * 100)}% yes · ${Math.round(sv.accept_reman.maybe * 100)}% maybe`} accent />
@@ -96,7 +96,7 @@ export default function Dashboard() {
         )}
         {sv && sv.comments.length > 0 && (
           <div className="mt-3 grid gap-2 md:grid-cols-2">{sv.comments.slice(0, 4).map((c, i) => (
-            <div key={i} className="rounded-xl bg-ink-850 p-3 text-sm text-slate-300">“{c.comment}” <span className="text-xs text-slate-500">· {c.role}</span></div>
+            <div key={i} className="rounded-xl bg-ink-850 p-3 text-sm text-slate-700">“{c.comment}” <span className="text-xs text-slate-500">· {c.role}</span></div>
           ))}</div>
         )}
       </div>
@@ -105,7 +105,7 @@ export default function Dashboard() {
         <div className="card p-5 lg:col-span-2">
           <div className="mb-3 flex items-center justify-between">
             <div className="font-bold">CO₂ avoided per day (weekly avg) & green share</div>
-            <div className="flex gap-3 text-xs text-slate-400"><span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-mint-500" />kg CO₂</span><span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-sky-400" />green share of lines</span></div>
+            <div className="flex gap-3 text-xs text-slate-500"><span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-mint-500" />kg CO₂</span><span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-malibu-400" />green share of lines</span></div>
           </div>
           <ResponsiveContainer width="100%" height={260}>
             <ComposedChart data={d.weekly}>
@@ -132,11 +132,11 @@ export default function Dashboard() {
             {d.decision_mix.sort((a, b) => b.count - a.count).map((m) => (
               <div key={m.decision} className="flex items-center justify-between text-sm">
                 <span className="flex items-center gap-2"><span className={`h-2.5 w-2.5 rounded-full ${MIX_COLOR[m.decision]}`} />{MIX_LABEL[m.decision]}</span>
-                <span className="text-slate-400">{m.count} · {Math.round((m.count / mixTotal) * 100)}%</span>
+                <span className="text-slate-500">{m.count} · {Math.round((m.count / mixTotal) * 100)}%</span>
               </div>
             ))}
           </div>
-          <div className="mt-5 rounded-xl bg-ink-850 p-3 text-xs text-slate-400">
+          <div className="mt-5 rounded-xl bg-ink-850 p-3 text-xs text-slate-500">
             {num(k.lines_analyzed)} part lines analysed. Safety rules fired on every brake, steering, airbag and suspension line.
           </div>
         </div>
@@ -186,7 +186,7 @@ export default function Dashboard() {
             {d.recent.map((r, i) => (
               <div key={i} className="flex justify-between text-sm">
                 <span>{r.part_name} <span className="text-slate-500">· {r.ro_id}</span></span>
-                <span className={r.chosen_condition === "new" ? "text-slate-400" : "text-mint-400"}>{r.chosen_condition === "new" ? "new" : `${r.co2_saved_kg} kg`}</span>
+                <span className={r.chosen_condition === "new" ? "text-slate-500" : "text-mint-400"}>{r.chosen_condition === "new" ? "new" : `${r.co2_saved_kg} kg`}</span>
               </div>
             ))}
           </div>
@@ -201,7 +201,7 @@ function Winner({ who, v, sub }: { who: string; v: string; sub: string }) {
     <div className="rounded-xl bg-ink-850 p-4">
       <div className="label">{who}</div>
       <div className="mt-1 text-2xl font-extrabold text-mint-400">{v}</div>
-      <div className="text-xs text-slate-400">{sub}</div>
+      <div className="text-xs text-slate-500">{sub}</div>
     </div>
   );
 }

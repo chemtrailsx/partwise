@@ -21,7 +21,7 @@ export default function Report() {
   const [days, setDays] = useState(90);
   const [make, setMake] = useState("");
   useEffect(() => { api.get<Rep>(`/api/report?days=${days}${make ? `&make=${encodeURIComponent(make)}` : ""}`).then(setR); }, [days, make]);
-  if (!r) return <div className="text-slate-400">Loading…</div>;
+  if (!r) return <div className="text-slate-500">Loading…</div>;
   const T = r.totals;
   const max = Math.max(1, ...r.monthly_co2.map((m) => m.co2));
 
@@ -123,7 +123,7 @@ export default function Report() {
             </tbody>
           </table>
         </div>
-        <div className="mt-3 text-[10px] text-slate-400">Prototype data: includes a simulated 90-day pilot alongside live decisions.</div>
+        <div className="mt-3 text-[10px] text-slate-500">Prototype data: includes a simulated 90-day pilot alongside live decisions.</div>
       </div>
     </div>
   );
@@ -144,7 +144,7 @@ function Table({ title, rows }: { title: string; rows: Group[] }) {
     <div>
       <h3 className="text-sm font-bold uppercase tracking-wider text-slate-500">{title}</h3>
       <table className="mt-2 w-full text-sm">
-        <thead className="text-left text-[11px] uppercase text-slate-400"><tr><th className="py-1">Name</th><th className="text-right">CO₂e kg</th><th className="text-right">Parts</th><th className="text-right">Saved</th></tr></thead>
+        <thead className="text-left text-[11px] uppercase text-slate-500"><tr><th className="py-1">Name</th><th className="text-right">CO₂e kg</th><th className="text-right">Parts</th><th className="text-right">Saved</th></tr></thead>
         <tbody>{rows.map((g) => (
           <tr key={g.name} className="border-t border-slate-100"><td className="py-1.5">{g.name}</td><td className="text-right font-semibold">{g.co2.toLocaleString("en-IN")}</td><td className="text-right">{g.parts}</td><td className="text-right">{inr(g.savings)}</td></tr>
         ))}</tbody>
