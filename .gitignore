@@ -12,3 +12,6 @@ __pycache__/
 pyproject.toml
 uv.lock
 .pytest_cache/
+
+mise.toml
+.venv/
