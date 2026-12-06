@@ -218,7 +218,7 @@ const PARTS: Record<string, { hi: string; kn: string; es?: string }> = {
   "Headlamp assembly": { hi: "हेडलैंप", kn: "ಹೆಡ್‌ಲ್ಯಾಂಪ್" , es: "faro delantero" },
   "Side mirror assembly": { hi: "साइड मिरर", kn: "ಸೈಡ್ ಮಿರರ್" , es: "espejo lateral" },
   "Front bumper": { hi: "आगे का बंपर", kn: "ಮುಂಭಾಗದ ಬಂಪರ್" , es: "defensa delantera" },
-  "Front door panel": { hi: "आगे का दरवाज़ा पैनल", kn: "ಮುಂಭಾಗದ ಬಾಗಿಲು ಪ್ಯಾನೆಲ್" , es: "panel de puerta delantera" },
+  "Front door": { hi: "आगे का दरवाज़ा", kn: "ಮುಂಭಾಗದ ಬಾಗಿಲು", es: "puerta delantera" },
   "Brake pads (front set)": { hi: "ब्रेक पैड (आगे का सेट)", kn: "ಬ್ರೇಕ್ ಪ್ಯಾಡ್ (ಮುಂಭಾಗ)" , es: "pastillas de freno (delanteras)" },
   "Brake disc (front)": { hi: "ब्रेक डिस्क (आगे)", kn: "ಬ್ರೇಕ್ ಡಿಸ್ಕ್ (ಮುಂಭಾಗ)" , es: "disco de freno (delantero)" },
   "Steering rack": { hi: "स्टीयरिंग रैक", kn: "ಸ್ಟೀರಿಂಗ್ ರ್ಯಾಕ್" , es: "cremallera de dirección" },

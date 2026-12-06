@@ -18,7 +18,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, ValidationError, field_validator
 
-from . import auth, db, engine, explainer, grading, learning, llm, seed, speech, translate
+from . import auth, co2data, db, engine, explainer, grading, learning, llm, seed, speech, translate
 from .rules import GRADE_ORDER, RuleSet, Weights, parse_rules, set_version
 
 app = FastAPI(title="PartWise API", version="1.0")
@@ -39,6 +39,7 @@ PUBLIC = [
     ("GET", r"^/api/customer/[^/]+$"), ("POST", r"^/api/customer/[^/]+/choose$"),
     ("GET", r"^/api/inventory/\d+/photo$"),
     ("POST", r"^/api/survey$"),
+    ("GET", r"^/api/co2/sources$"),
 ]
 # Who may do what (admin may do everything). Any other /api call needs any signed-in staff member.
 ROLE_RULES = [
@@ -540,6 +541,36 @@ class NewPart(BaseModel):
 CATEGORIES = ["electrical", "hvac", "engine", "transmission", "body", "brakes", "steering", "airbags", "suspension", "tyres", "seatbelts"]
 
 
+def _co2_per_price() -> float:
+    ratios = sorted(p["new_co2_kg"] / p["new_price"] for p in db.rows("SELECT * FROM parts")
+                    if co2data.PART_SOURCES.get(p["id"], ("EST",))[0] != "EST" and p["new_price"])
+    return ratios[len(ratios) // 2] if ratios else 0.005
+
+
+@app.get("/api/co2/sources")
+def co2_sources():
+    """Every part's CO2 figures and where each number comes from (public: it is methodology, not data)."""
+    rules = current_rules()
+    rows = []
+    for p in db.rows("SELECT * FROM parts ORDER BY category, name"):
+        src, item, note = co2data.PART_SOURCES.get(p["id"], ("EST", "", "Added by an advisor: estimated from price"))
+        reman_sourced = p["id"] in rules.co2.remanufactured_by_part
+        rows.append({
+            "id": p["id"], "name": p["name"], "category": p["category"], "safety_critical": bool(p["safety_critical"]),
+            "new_co2_kg": p["new_co2_kg"], "new_source": src, "source_item": item, "note": note,
+            "reman_factor": rules.co2.reman_factor(p["id"]), "reman_source": "BORG" if reman_sourced else "BORG_AVG",
+            "reman_detail": co2data.BORG_REMAN.get(p["id"], ""),
+        })
+    return {
+        "parts": rows, "sources": co2data.SOURCES,
+        "recycled_factor": rules.co2.recycled_factor, "recycled_range": rules.co2.recycled_range,
+        "remanufactured_factor": rules.co2.remanufactured_factor, "remanufactured_range": rules.co2.remanufactured_range,
+        "transport_kg_per_km": rules.co2.transport_kg_per_km, "oem_logistics_kg": rules.co2.oem_logistics_kg,
+        "price_estimate_kg_per_unit": round(_co2_per_price(), 5),
+        "published": sum(1 for r in rows if r["new_source"] != "EST"), "total": len(rows),
+    }
+
+
 @app.post("/api/parts")
 def add_part(body: NewPart):
     """Add a part that isn't in the catalog yet (e.g. from a real customer job)."""
@@ -547,8 +578,9 @@ def add_part(body: NewPart):
         raise HTTPException(422, f"category must be one of {', '.join(CATEGORIES)}")
     rules = current_rules()
     pid = "CUS-" + secrets.token_hex(2).upper()
-    # Embodied-CO2 estimate from price when no LCA figure exists (~1.6 kg per 1,000 rupees, calibrated on the catalog).
-    co2 = round(max(0.5, body.new_price * 0.0016), 1)
+    # No published figure for a new part: estimate from price, using the median CO2 per unit of price
+    # across the catalogue parts that do have a published (VRA 2024) figure.
+    co2 = round(max(0.5, body.new_price * _co2_per_price()), 1)
     safety = int(body.category in rules.safety.new_only_categories)
     with db.tx() as c:
         c.execute("INSERT INTO parts VALUES (?,?,?,?,?,?,?)", (pid, body.name.strip(), body.category, safety, body.new_price, co2, body.labor_hours))
@@ -1083,6 +1115,7 @@ def esg_report(days: int = 90, make: str | None = None):
         "makes": [r["make"] for r in db.rows("SELECT DISTINCT make FROM outcomes WHERE make IS NOT NULL ORDER BY make")],
         "methodology": {
             "remanufactured_factor": rules.co2.remanufactured_factor,
+            "remanufactured_by_part": rules.co2.remanufactured_by_part,
             "recycled_factor": rules.co2.recycled_factor,
             "transport_kg_per_km": rules.co2.transport_kg_per_km,
             "oem_logistics_kg": rules.co2.oem_logistics_kg,

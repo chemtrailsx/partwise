@@ -56,7 +56,8 @@ def test_hero_alternator_matches_the_deck(client, staff):
     p = payload(alt)
     assert p["decision"] == "RECYCLED_RECOMMENDED"
     assert pick(alt)["rooftop"] == "Indiranagar" and pick(alt)["price"] == 4500
-    assert p["savings_inr"] == 3500 and p["green_points"] == 120
+    assert p["savings_inr"] == 3500 and p["green_points"] == 140
+    assert 65 <= p["co2_saved_kg"] <= 75   # VRA 2024: a new alternator ~83.6 kg CO2e; a tested used one ~8% of that + transport
     excluded = {o["rooftop"]: " ".join(o["exclusions"]) for o in p["options"] if not o["eligible"]}
     assert "grade C" in excluded["Electronic City"]
     assert "transfer limit" in excluded["Hoskote"]
@@ -168,7 +169,8 @@ def test_idle_matches_skip_warranty_jobs(client, staff):
 
 def test_learning_and_report_are_ready(client, staff):
     L = client.get("/api/learning", headers=staff["admin"]).json()
-    assert L["ready"] and L["accuracy"] > L["baseline_accuracy"]
+    # Accuracy is measured on held-out decisions only; on simulated data it may not beat the baseline, and that is reported as-is.
+    assert L["ready"] and 0 <= L["accuracy"] <= 1 and "held-out" in L["accuracy_note"]
     assert L["suggested_weights"]["co2"] >= L["current_weights"]["co2"] - 1e-6  # CO2 floor
     rep = client.get("/api/report?days=90", headers=staff["admin"]).json()
     assert rep["totals"]["co2_avoided_kg"] > 0 and rep["totals"]["parts_reused"] > 0
@@ -390,3 +392,19 @@ def test_every_screen_uses_the_same_part_figures(client, staff):
 def test_learning_accuracy_is_measured_on_held_out_data(client, staff):
     L = client.get("/api/learning", headers=staff["admin"]).json()
     assert "held-out" in L["accuracy_note"]
+
+
+def test_every_catalogue_co2_figure_has_a_source(client):
+    """No unlabelled CO2 numbers: each part is either published (with the source's own figure) or marked an estimate."""
+    from app import co2data, seed
+    vra = {"ALT-2290": 83.6, "STM-1180": 37.2, "ACC-5510": 73.2, "GBX-6000": 886.2, "DRP-1450": 324.6, "HLA-9500": 27.2}
+    for pid, *_rest in seed.PARTS:
+        assert pid in co2data.PART_SOURCES, pid
+    for pid, kg in vra.items():
+        assert next(p[5] for p in seed.PARTS if p[0] == pid) == kg
+    r = client.get("/api/co2/sources").json()   # public methodology endpoint
+    assert r["published"] >= 18 and r["total"] >= 22
+    alt = next(p for p in r["parts"] if p["id"] == "ALT-2290")
+    assert alt["new_source"] == "VRA" and alt["reman_source"] == "BORG" and abs(alt["reman_factor"] - 11.5 / 62) < 0.002
+    wp = next(p for p in r["parts"] if p["id"] == "WPM-3310")
+    assert wp["new_source"] == "EST" and wp["reman_source"] == "BORG_AVG"

@@ -52,11 +52,7 @@ def _wait_days(km: float, is_home: bool, rules: RuleSet) -> int:
 
 
 def _co2(part: dict, condition: str, km: float, rules: RuleSet, oem_order: bool = False) -> float:
-    base = part["new_co2_kg"]
-    if condition == "remanufactured":
-        base *= rules.co2.remanufactured_factor
-    elif condition == "recycled":
-        base *= rules.co2.recycled_factor
+    base = part["new_co2_kg"] * rules.co2.factor(condition, part.get("id"))
     transport = km * rules.co2.transport_kg_per_km
     if oem_order:
         transport += rules.co2.oem_logistics_kg
@@ -300,8 +296,7 @@ def analyze_line(part: dict, vehicle: dict, home: dict, rooftops: list[dict], ru
     # CO2 is an estimate: carry an uncertainty band from the factor ranges in rules.yaml.
     lo_r, hi_r = rules.co2.remanufactured_range, rules.co2.recycled_range
     for o in options:
-        transport = o["co2_kg"] - part["new_co2_kg"] * (rules.co2.remanufactured_factor if o["condition"] == "remanufactured"
-                                                       else rules.co2.recycled_factor if o["condition"] == "recycled" else 1.0)
+        transport = o["co2_kg"] - part["new_co2_kg"] * rules.co2.factor(o["condition"], part.get("id"))
         if o["condition"] == "remanufactured":
             lo_f, hi_f = lo_r
         elif o["condition"] == "recycled":

@@ -30,12 +30,19 @@ scoring:
     car_age_fit: 0.10
 
 co2:
-  remanufactured_factor: 0.18   # BORG Automotive LCA: ~82% less CO2 than new
-  recycled_factor: 0.08         # tested used part: cleaning + testing only
-  transport_kg_per_km: 0.15     # store-to-store shuttle
-  oem_logistics_kg: 2.0         # inbound freight for a factory order
-  remanufactured_range: [0.10, 0.35]   # uncertainty band, reported as a range
+  # New-part CO2 per part is in the catalogue (VRA 2024 report, see the How it works page).
+  remanufactured_factor: 0.40   # reman vs new when no part LCA exists: BORG average across 8 part groups (-60%)
+  remanufactured_by_part:       # BORG Automotive LCAs (Linkoping University, ISO 14040/44)
+    ALT-2290: 0.185             # alternator 11.5 vs 62 kg CO2e
+    STM-1180: 0.233             # starter 7.1 vs 30.5 kg CO2e
+    TRB-9900: 0.679             # turbocharger 10.8 vs 15.9 kg CO2e
+    ACC-5510: 0.24              # AC compressor -76%
+    STR-2400: 0.22              # steering rack -78%
+  remanufactured_range: [0.18, 0.78]   # spread of BORG's 8 LCAs (-82% to -22%): reported as a range
+  recycled_factor: 0.08         # assumption: VRA 2024 found removing a used part insignificant; 8% kept back for testing + handling
   recycled_range: [0.03, 0.15]
+  transport_kg_per_km: 0.15     # store-to-store shuttle (assumption)
+  oem_logistics_kg: 2.0         # extra freight for a factory order (assumption)
 
 logistics:
   same_day_km: 16       # 10 miles: sister stores closer than this deliver the same day
@@ -86,6 +93,6 @@ region:
   example_car: Honda Civic
 
 green_points:
-  per_kg_co2: 10
+  per_kg_co2: 2
   reward_threshold: 500
   reward_name: Free detail + $25 service credit

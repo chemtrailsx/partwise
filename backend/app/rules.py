@@ -57,10 +57,22 @@ class Co2(BaseModel):
     remanufactured_factor: float = Field(gt=0, le=1)
     recycled_factor: float = Field(gt=0, le=1)
     # Uncertainty band for the factors above (low, high): reported as a range, never a single "exact" number.
-    remanufactured_range: list[float] = [0.10, 0.35]
+    remanufactured_range: list[float] = [0.18, 0.78]
     recycled_range: list[float] = [0.03, 0.15]
     transport_kg_per_km: float = Field(ge=0)
     oem_logistics_kg: float = Field(ge=0)
+    # Part-specific remanufactured/new ratios where a published LCA exists (part id -> factor).
+    remanufactured_by_part: dict[str, float] = {}
+
+    def reman_factor(self, part_id: str | None) -> float:
+        return self.remanufactured_by_part.get(part_id or "", self.remanufactured_factor)
+
+    def factor(self, condition: str, part_id: str | None) -> float:
+        if condition == "remanufactured":
+            return self.reman_factor(part_id)
+        if condition == "recycled":
+            return self.recycled_factor
+        return 1.0
 
 
 class Logistics(BaseModel):

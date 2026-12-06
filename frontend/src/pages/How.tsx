@@ -1,3 +1,4 @@
+import Co2Sources from "../components/Co2Sources";
 import { Database, ShieldCheck, Scale, Sparkles, Leaf, ArrowRight, ArrowDown, CheckCircle2, ClipboardCheck } from "lucide-react";
 
 const ARC_IN = [
@@ -73,6 +74,10 @@ export default function How() {
       </div>
 
       <NumbersExplained />
+      <div className="card p-5">
+        <div className="mb-1 flex items-center gap-2 font-bold"><Leaf size={17} className="text-mint-600" /> Where every part's CO₂ figure comes from</div>
+        <Co2Sources />
+      </div>
 
       <div className="text-xs text-slate-500">In this demo, ARC is simulated with sample repair orders and stock. In production, PartWise reads the same information from Tekion ARC.</div>
     </div>
@@ -81,6 +86,7 @@ export default function How() {
 
 const KIND: Record<string, string> = {
   measured: "bg-mint-500/15 text-mint-700",
+  published: "bg-emerald-100 text-emerald-800",
   calculated: "bg-malibu-400/20 text-malibu-700",
   estimate: "bg-amber-100 text-amber-800",
   assumption: "bg-orange-100 text-orange-800",
@@ -90,18 +96,17 @@ const KIND: Record<string, string> = {
 const NUMBERS: [string, string, string, string][] = [
   // stat, how it is calculated, basis, kind
   ["Customer saving per part", "Price of the best new option − price of the part chosen", "Prices in stock and the catalogue", "calculated"],
-  ["CO₂ of a new part", "Catalogue CO₂ value for the part + 2 kg freight if ordered from the factory, or + km × 0.15 kg if moved between stores", "Per-part values are illustrative estimates, not LCA data; replace with OEM/LCA figures", "estimate"],
-  ["CO₂ of a remanufactured part", "Catalogue CO₂ × 18% + km × 0.15 kg (range: × 10–35%)", "18% from the BORG Automotive LCA for alternators (≈82% lower); the range covers other part types", "estimate"],
-  ["CO₂ of a tested recycled part", "Catalogue CO₂ × 8% + km × 0.15 kg (range: × 3–15%)", "Assumption: cleaning, testing and handling only", "assumption"],
+  ["CO₂ of a new part", "Published CO₂ for that part type + 2 kg freight if ordered from the factory, or + km × 0.15 kg if moved between stores", "VRA 2024 report (UK, Ecoinvent): making, shipping and disposing of the new part. 18 of 22 parts are published figures; the other 4 are marked estimates in the table below", "published"],
+  ["CO₂ of a remanufactured part", "New-part CO₂ × the part's reman ratio + km × 0.15 kg (range: × 18–78%)", "BORG Automotive LCAs (Linköping University, ISO 14040/44): alternator 18.5%, starter 23%, turbo 68%, AC compressor 24%, steering rack 22%; other parts use BORG's 8-group average of 40%", "published"],
+  ["CO₂ of a tested recycled part", "New-part CO₂ × 8% + km × 0.15 kg (range: × 3–15%)", "VRA 2024 found removing a used part adds an insignificant amount; we keep 8% back for testing and handling as a cautious assumption", "assumption"],
   ["CO₂ avoided", "CO₂ of the best new option − CO₂ of the part chosen; shown with a low–high range", "From the rows above; a used part that isn't greener than new is never recommended", "estimate"],
   ["Distance between stores", "Straight-line distance × 1.5", "Approximates roads; real routing would replace it", "estimate"],
-  ["Green Points", "CO₂ avoided × 10, rounded to the nearest 10", "Dealer's rule, set in the rules file", "calculated"],
+  ["Green Points", "CO₂ avoided × 2, rounded to the nearest 10", "Dealer's loyalty rule, set in the rules file", "calculated"],
   ["Labour and tax", "Catalogue labour hours × hourly rate; tax % from the rules", "Region rules (GST in India, sales tax in Texas)", "calculated"],
   ["Dealer margin", "Part price × margin % by source (new 22%, store stock 45%, supplier 18%, carmaker reman 25%)", "Assumed percentages, set in the rules; replace with the dealer's real costs", "assumption"],
   ["Idle stock turned into cash", "Price of a part sold that had been in stock more than 365 days", "Stock age in the inventory", "calculated"],
   ["Green-part uptake", "Green parts chosen ÷ jobs where a safe green part was offered", "Customer choices", "measured"],
   ["Comeback rate", "Comebacks logged ÷ parts fitted, by part type", "Logged by staff; the sample history is simulated", "measured"],
-  ["Learning accuracy", "Share of held-out decisions (1 in 4, not used for fitting) the model predicts correctly, vs always guessing the usual answer", "Customer choices", "measured"],
   ["Carmaker reman revenue", "Retail price of carmaker reman parts sold × (1 − dealer's 25% margin)", "Estimate of what dealers paid the carmaker", "estimate"],
   ["90-day history, dashboard trends, ESG totals", "Generated with the same formulas as live jobs; live jobs add to it", "Sample data for the demo, labelled everywhere", "simulated"],
   ["Survey results", "Counts and medians of submitted answers", "Real people only; never simulated", "measured"],
@@ -111,7 +116,7 @@ function NumbersExplained() {
   return (
     <div className="card p-5">
       <div className="mb-1 flex items-center gap-2 font-bold"><Leaf size={17} className="text-mint-600" /> How the numbers are calculated</div>
-      <div className="mb-3 text-sm text-slate-500">Every figure on the site comes from one of these formulas. The tag says how solid it is: <b>measured</b> from what people did, <b>calculated</b> exactly from prices and rules, an <b>estimate</b> with stated inputs, an <b>assumption</b> to be replaced with real data, or <b>simulated</b> sample data.</div>
+      <div className="mb-3 text-sm text-slate-500">Every figure on the site comes from one of these formulas. The tag says how solid it is: <b>measured</b> from what people did, <b>published</b> in a cited study, <b>calculated</b> exactly from prices and rules, an <b>estimate</b> with stated inputs, an <b>assumption</b> to be replaced with real data, or <b>simulated</b> sample data.</div>
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead className="text-left text-xs uppercase tracking-wider text-slate-500"><tr><th className="py-2 pr-3">Figure</th><th className="pr-3">How it's calculated</th><th className="pr-3">Basis</th><th></th></tr></thead>

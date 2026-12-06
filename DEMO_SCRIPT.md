@@ -13,7 +13,7 @@ Before you start, sign in as **Dealer Admin** (any demo account; password `partw
 Sign in as Sneha, open **Repair orders**, then **RO-24817**.
 - Click **Run PartWise**. Point at the three steps: rules, scoring, explanation.
 - **Brake pads → NEW ONLY.** "Safety rule. Only a new part is allowed." Click **Why not recycled?** to show that a recycled set was found and blocked.
-- **Alternator → RECYCLED · RECOMMENDED.** "Saves ₹3,500, ready today instead of tomorrow, 12-month warranty, about 12 kg CO₂ avoided, and +120 Green Points." Click **Compare options** to show every option, the score bars, and why the others were excluded.
+- **Alternator → RECYCLED · RECOMMENDED.** "Saves ₹3,500, ready today instead of tomorrow, 12-month warranty, about 70 kg CO₂ avoided, and +140 Green Points." (CO₂ figure: VRA 2024 per-part data; open **How it works** to show the source for every part.) Click **Compare options** to show every option, the score bars, and why the others were excluded.
 - **AC compressor → COVERED · ₹0.** "Covered by the extended warranty, so the customer pays nothing."
 - Each card has one plain sentence of reason. The AI only writes that sentence; the rules and scoring decide.
 
@@ -24,7 +24,7 @@ Sign in as Sneha, open **Repair orders**, then **RO-24817**.
 - Switch back to **Sneha** and click **Approve & send to customer**. The SMS and the live phone preview appear on the right. **Send on WhatsApp** opens WhatsApp with the link written.
 - On the phone, switch to **हिंदी** or **ಕನ್ನಡ**: labels, reasons and part names change, and every price stays identical.
 - The customer sees 2 options for the alternator, *Recommended · saves ₹3,500*, and the plain reason. They tick "I understand this is a used part" and tap **Confirm my choices**.
-- **+120 Green Points, 380 / 500.** The card shows the reward at 500 points: a free premium car wash plus a ₹500 service voucher, and how many points are left.
+- **+140 Green Points, 400 / 500.** The card shows the reward at 500 points: a free premium car wash plus a ₹500 service voucher, and how many points are left.
 - Back on the repair order: *Customer approved*, a transfer from Indiranagar to Koramangala requested in ARC, and the choice written back.
 
 ## 4. Real customer input, and why a technician comes first (60s)

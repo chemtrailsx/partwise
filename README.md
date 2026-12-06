@@ -108,7 +108,7 @@ The customer's description is recorded as the **concern** and shown as "Issue:" 
 3. **Scoring (NumPy).** Each feature is min-max normalised across candidates and weighted (price 35, wait 20, CO₂ 25, warranty 10, car-age fit 10 by default). The highest score wins.
 4. **AI explainer.** A free-tier LLM (Groq `openai/gpt-oss-120b` by default, JSON output, see `backend/app/llm.py`) gets only the decision data, never the customer's name, phone or VIN. A grounding guard rejects any ₹ figure that isn't in the facts and falls back to the template. The LLM explains; it never decides. The audit log records, for every explanation, that no personal data was sent.
 
-CO₂ model: reman = 18% of new (BORG LCA), tested recycled = 8% of new, plus 0.15 kg/km for the transfer and 2 kg of inbound freight for a factory order. All of these are configurable in YAML.
+CO₂ model: new-part CO₂ per part from the VRA 2024 report *Carbon Emission Savings from Green Reclaimed Vehicle Parts* (18 of 22 catalogue parts; the other 4 are marked estimates). Remanufactured = the part's own BORG Automotive LCA ratio (alternator 18.5%, starter 23%, turbo 68%, AC compressor 24%, steering rack 22%), else BORG's 8-group average of 40%, range 18–78%. Tested recycled = 8% of new (cautious assumption), plus 0.15 kg/km for the transfer and 2 kg of freight for a factory order. Sources per part are in `backend/app/co2data.py` and on the How it works page (`GET /api/co2/sources`). All factors are configurable in YAML.
 
 ## Prototype vs production
 

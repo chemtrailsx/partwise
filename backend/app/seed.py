@@ -27,27 +27,28 @@ ROOFTOPS = [
 
 PARTS = [
     # id, name, category, safety_critical, new_price, new_co2_kg, labor_hours
-    ("ALT-2290", "Alternator", "electrical", 0, 8000, 12.5, 1.5),
-    ("STM-1180", "Starter motor", "electrical", 0, 6500, 10.0, 1.2),
-    ("ACC-5510", "AC compressor", "hvac", 0, 18500, 32.0, 3.0),
-    ("RAD-7020", "Radiator", "engine", 0, 7200, 18.0, 2.0),
+    # new_co2_kg: VRA 2024 per-part figures where published; sources per part in co2data.py
+    ("ALT-2290", "Alternator", "electrical", 0, 8000, 83.6, 1.5),
+    ("STM-1180", "Starter motor", "electrical", 0, 6500, 37.2, 1.2),
+    ("ACC-5510", "AC compressor", "hvac", 0, 18500, 73.2, 3.0),
+    ("RAD-7020", "Radiator", "engine", 0, 7200, 38.5, 2.0),
     ("WPM-3310", "Water pump", "engine", 0, 3200, 6.0, 1.8),
-    ("TRB-9900", "Turbocharger", "engine", 0, 42000, 55.0, 4.0),
-    ("INJ-4410", "Fuel injector", "engine", 0, 5200, 3.0, 1.0),
-    ("GBX-6000", "Manual gearbox", "transmission", 0, 68000, 180.0, 8.0),
-    ("ECU-8100", "Engine control unit (ECU)", "electrical", 0, 32000, 22.0, 1.0),
-    ("INF-2500", "Infotainment head unit", "electrical", 0, 26000, 28.0, 1.0),
-    ("CLU-1500", "Instrument cluster", "electrical", 0, 15500, 14.0, 1.2),
-    ("PWM-0340", "Power window motor", "electrical", 0, 3400, 4.0, 1.0),
-    ("WPR-0260", "Wiper motor", "electrical", 0, 2600, 3.5, 0.8),
-    ("HLA-9500", "Headlamp assembly", "body", 0, 9500, 11.0, 0.8),
-    ("MIR-4200", "Side mirror assembly", "body", 0, 4200, 5.0, 0.5),
-    ("BMP-7800", "Front bumper", "body", 0, 7800, 14.0, 2.0),
-    ("DRP-1450", "Front door panel", "body", 0, 14500, 38.0, 3.5),
+    ("TRB-9900", "Turbocharger", "engine", 0, 42000, 107.2, 4.0),
+    ("INJ-4410", "Fuel injector", "engine", 0, 5200, 1.6, 1.0),
+    ("GBX-6000", "Manual gearbox", "transmission", 0, 68000, 886.2, 8.0),
+    ("ECU-8100", "Engine control unit (ECU)", "electrical", 0, 32000, 7.3, 1.0),
+    ("INF-2500", "Infotainment head unit", "electrical", 0, 26000, 15.3, 1.0),
+    ("CLU-1500", "Instrument cluster", "electrical", 0, 15500, 9.4, 1.2),
+    ("PWM-0340", "Power window motor", "electrical", 0, 3400, 9.7, 1.0),
+    ("WPR-0260", "Wiper motor", "electrical", 0, 2600, 16.7, 0.8),
+    ("HLA-9500", "Headlamp assembly", "body", 0, 9500, 27.2, 0.8),
+    ("MIR-4200", "Side mirror assembly", "body", 0, 4200, 14.4, 0.5),
+    ("BMP-7800", "Front bumper", "body", 0, 7800, 51.6, 2.0),
+    ("DRP-1450", "Front door", "body", 0, 14500, 324.6, 3.5),
     ("BRK-PAD-F", "Brake pads (front set)", "brakes", 1, 2800, 4.0, 1.0),
     ("BRK-DSC-F", "Brake disc (front)", "brakes", 1, 3600, 9.0, 1.2),
-    ("STR-2400", "Steering rack", "steering", 1, 24000, 40.0, 4.0),
-    ("ABG-2100", "Driver airbag module", "airbags", 1, 21000, 6.0, 1.5),
+    ("STR-2400", "Steering rack", "steering", 1, 24000, 128.1, 4.0),
+    ("ABG-2100", "Driver airbag module", "airbags", 1, 21000, 16.0, 1.5),
     ("SHK-4800", "Shock absorber (front)", "suspension", 1, 4800, 7.0, 1.5),
 ]
 
@@ -86,7 +87,7 @@ REPAIR_ORDERS = [
     ("RO-24820", "V4", "Imran S.", "Low power, overheating on highway",
      [("TRB-9900", "Replace turbocharger"), ("RAD-7020", "Replace radiator"), ("WPM-3310", "Replace water pump")]),
     ("RO-24821", "V5", "Deepa R.", "Dent repair after minor collision, window stuck",
-     [("DRP-1450", "Replace front LH door panel"), ("PWM-0340", "Replace power window motor")]),
+     [("DRP-1450", "Replace front LH door"), ("PWM-0340", "Replace power window motor")]),
     ("RO-24822", "V6", "Deepa R.", "Gear slipping, vibration while braking",
      [("GBX-6000", "Replace manual gearbox"), ("BRK-DSC-F", "Replace front brake discs")]),
 ]
@@ -275,7 +276,6 @@ def _seed_history(c, rng: random.Random, ds=None, region: str = "IN"):
     # Use the very same factors as the live engine (rules.yaml), so simulated and live numbers agree.
     from .rules import parse_rules
     rs = parse_rules(default_rules_text(region))
-    factor = {"remanufactured": rs.co2.remanufactured_factor, "recycled": rs.co2.recycled_factor}
     band = {"remanufactured": rs.co2.remanufactured_range, "recycled": rs.co2.recycled_range}
     margin_pct = {"store": rs.dealer.store_used_margin, "supplier": rs.dealer.supplier_margin, "oem": rs.dealer.oem_exchange_margin}
     h = random.Random(11)  # separate stream for the physical details
@@ -307,7 +307,7 @@ def _seed_history(c, rng: random.Random, ds=None, region: str = "IN"):
                 offered = h.choice(["remanufactured", "recycled"])
                 km_used = h.uniform(3, 30)
                 new_co2 = co2 + h.choice([0.0, 0.0, rs.co2.oem_logistics_kg])   # new from stock, or a factory order
-                green_co2 = co2 * factor[offered] + km_used * rs.co2.transport_kg_per_km
+                green_co2 = co2 * rs.co2.factor(offered, pid) + km_used * rs.co2.transport_kg_per_km
                 if green_co2 >= new_co2 or new_co2 - green_co2 < 0.1:
                     alt = 0   # same rule as the engine: a used part that isn't greener is never offered
             if r >= 0.30 and alt:

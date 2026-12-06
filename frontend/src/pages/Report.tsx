@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import Co2Sources from "../components/Co2Sources";
 import { Printer, Download, Leaf } from "lucide-react";
 import { api } from "../api";
 import { inr, inrShort, kg, num } from "../ui";
@@ -105,23 +106,26 @@ export default function Report() {
 
         <div className="mt-6 rounded-xl bg-slate-50 p-4 text-xs leading-relaxed text-slate-600">
           <div className="mb-1 font-bold text-slate-800">Methodology</div>
-          CO₂e avoided = embodied CO₂ of the new part minus that of the part fitted. Remanufactured parts are counted at {Math.round(r.methodology.remanufactured_factor * 100)}% of new-part
-          emissions (BORG Automotive LCA: about 82% lower), tested recycled parts at {Math.round(r.methodology.recycled_factor * 100)}%. Store-to-store transport adds {r.methodology.transport_kg_per_km} kg/km and
-          factory orders {r.methodology.oem_logistics_kg} kg of freight. Part CO₂ factors come from the PartWise catalogue; customer-added parts are estimated from price.
+          CO₂e avoided = CO₂e of making, shipping and disposing of the new part minus that of the part fitted. New-part figures are the VRA 2024
+          per-part values (UK, Ecoinvent); parts without a published figure are marked as estimates. Remanufactured parts use the part's own BORG
+          Automotive LCA ratio where one exists (e.g. alternator 18.5% of new), otherwise BORG's 8-group average of {Math.round(r.methodology.remanufactured_factor * 100)}%;
+          tested recycled parts are counted at {Math.round(r.methodology.recycled_factor * 100)}% as a cautious allowance. Store-to-store transport adds {r.methodology.transport_kg_per_km} kg/km and
+          factory orders {r.methodology.oem_logistics_kg} kg of freight. Customer-added parts are estimated from price.
           Figures are decision-level estimates for internal and partner reporting. They can support circular-economy and resource-efficiency disclosures
           ({r.reporting}), and should be reviewed by the reporting entity before external publication.
           <table className="mt-3 w-full text-[11px]">
             <thead className="text-left text-slate-500"><tr><th className="py-1">Factor</th><th>Central value</th><th>Range used</th><th>Basis</th></tr></thead>
             <tbody>
-              <tr className="border-t border-slate-200"><td className="py-1">Remanufactured vs new</td><td>{Math.round(r.methodology.remanufactured_factor * 100)}%</td>
+              <tr className="border-t border-slate-200"><td className="py-1">Remanufactured vs new</td><td>part LCA, else {Math.round(r.methodology.remanufactured_factor * 100)}%</td>
                 <td>{Math.round(r.co2_range.remanufactured[0] * 100)}–{Math.round(r.co2_range.remanufactured[1] * 100)}%</td>
-                <td>BORG Automotive LCA (alternators, cited); range is our assumption across part types, to be replaced with part-level LCA data</td></tr>
+                <td>BORG Automotive LCAs, 8 part groups (Linköping University, ISO 14040/44); the range is the spread across those 8 studies</td></tr>
               <tr className="border-t border-slate-200"><td className="py-1">Tested recycled vs new</td><td>{Math.round(r.methodology.recycled_factor * 100)}%</td>
                 <td>{Math.round(r.co2_range.recycled[0] * 100)}–{Math.round(r.co2_range.recycled[1] * 100)}%</td>
-                <td>Assumption: cleaning, testing and handling only; no published source used</td></tr>
+                <td>Assumption: VRA 2024 found part removal insignificant; 8% kept back for testing and handling</td></tr>
               <tr className="border-t border-slate-200"><td className="py-1">Transport</td><td>{r.methodology.transport_kg_per_km} kg/km</td><td>—</td><td>Assumption for a light commercial shuttle</td></tr>
             </tbody>
           </table>
+          <div className="mt-3 border-t border-slate-200 pt-3"><Co2Sources compact /></div>
         </div>
         <div className="mt-3 text-[10px] text-slate-500">Prototype data: includes a simulated 90-day pilot alongside live decisions.</div>
       </div>
