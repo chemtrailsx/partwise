@@ -98,7 +98,7 @@ export default function RODetail() {
 
   const totals = useMemo(() => {
     if (!ro) return null;
-    let pay = 0, newCost = 0, co2 = 0, pts = 0, labour = 0, margin = 0, newMargin = 0, cash = 0;
+    let pay = 0, newCost = 0, co2 = 0, co2Lo = 0, co2Hi = 0, pts = 0, labour = 0, margin = 0, newMargin = 0, cash = 0;
     for (const l of ro.lines) {
       const p = l.recommendation?.payload;
       if (!p) continue;
@@ -112,14 +112,16 @@ export default function RODetail() {
       newMargin += n.dealer_margin ?? 0;
       cash += o.cash_released ?? 0;
       if (o.id !== n.id) {
-        const c = n.co2_kg - o.co2_kg;
-        co2 += c;
-        pts += c > 0 ? Math.round((c * 10) / 10) * 10 : 0;
+        // Same figures the engine computed (and the customer sees): no re-calculation here.
+        co2 += o.co2_saved_kg ?? 0;
+        co2Lo += o.co2_saved_range?.[0] ?? 0;
+        co2Hi += o.co2_saved_range?.[1] ?? 0;
+        pts += o.green_points ?? 0;
       }
     }
     const b = ro.billing ?? { gst_parts_pct: 18, gst_labour_pct: 18, labour_rate_inr_per_hour: 950 };
     const gst = Math.round(pay * b.gst_parts_pct / 100 + labour * b.gst_labour_pct / 100);
-    return { pay, saved: newCost - pay, co2, pts, labour, gst, total: pay + labour + gst, margin, newMargin, cash, b };
+    return { pay, saved: newCost - pay, co2, co2Lo, co2Hi, pts, labour, gst, total: pay + labour + gst, margin, newMargin, cash, b };
   }, [ro, sel]);
 
   if (err && !ro) return <div className="text-red-700">{err}</div>;
@@ -243,7 +245,7 @@ export default function RODetail() {
                   <Row k={`GST (${totals.b.gst_parts_pct}%)`} v={inr(totals.gst)} />
                   <div className="border-t border-ink-700 pt-1.5"><Row k="Customer pays" v={inr(totals.total)} big /></div>
                   <Row k="Saved vs all-new" v={inr(totals.saved)} accent />
-                  <Row k="CO₂ avoided" v={`≈${totals.co2.toFixed(1)} kg`} accent />
+                  <Row k="CO₂ avoided (estimate)" v={totals.co2 ? `${totals.co2Lo.toFixed(1)}–${totals.co2Hi.toFixed(1)} kg` : "0 kg"} accent />
                   <Row k="Green Points to earn" v={`+${totals.pts}`} accent />
                 </div>
                 <div className="mt-4 rounded-xl border border-ink-700 p-3">

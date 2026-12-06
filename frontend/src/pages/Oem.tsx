@@ -7,7 +7,7 @@ import { ReliabilityPanel, type Reliability } from "./Warranty";
 interface Oem {
   make: string; days: number; dealer_group: string;
   totals: { lines: number; green_parts: number; carmaker_reman: number; carmaker_share_of_green: number; uptake: number;
-    co2_avoided_kg: number; customer_savings: number; carmaker_reman_revenue: number };
+    co2_avoided_kg: number; customer_savings: number; carmaker_reman_revenue: number; carmaker_reman_retail: number };
   by_store: { store: string; lines: number; green: number; oem: number; green_share: number }[];
   parts: { part: string; green: number; oem: number; in_carmaker_catalogue: boolean }[];
   catalogue_gaps: string[];
@@ -36,7 +36,7 @@ export default function OemPortal() {
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="Green parts fitted" value={String(t.green_parts)} sub={`${Math.round(t.uptake * 100)}% uptake when offered`} accent />
         <Stat label="Your reman share" value={`${Math.round(t.carmaker_share_of_green * 100)}%`} sub={`${t.carmaker_reman} of ${t.green_parts} were your reman parts`} />
-        <Stat label="Your reman revenue" value={inrShort(t.carmaker_reman_revenue)} sub="through these dealers" accent />
+        <Stat label="Your reman revenue (est.)" value={inrShort(t.carmaker_reman_revenue)} sub={`what dealers paid you: retail ${inrShort(t.carmaker_reman_retail)} minus their margin`} accent />
         <Stat label="CO₂ avoided" value={kg(t.co2_avoided_kg)} sub={`customers saved ${inrShort(t.customer_savings)}`} />
       </div>
 

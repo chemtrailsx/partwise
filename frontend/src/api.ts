@@ -29,6 +29,9 @@ export interface Option {
   co2_range?: [number, number];
   supply_tier?: string;
   dealer_margin?: number;
+  co2_saved_kg?: number;
+  co2_saved_range?: [number, number];
+  green_points?: number;
   dealer_margin_pct?: number;
   cash_released?: number;
   supplier_kind?: "supplier" | "oem";

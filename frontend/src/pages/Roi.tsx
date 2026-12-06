@@ -16,6 +16,8 @@ export default function Roi() {
   const [uptake, setUptake] = useState(50);                        // % of those where the customer takes it
   const [save, setSave] = useState(us ? 180 : 3500);               // customer saving per green line
   const [uplift, setUplift] = useState(us ? 20 : 300);             // extra dealer margin per green line
+  const [co2Per, setCo2Per] = useState(20);
+  useEffect(() => { api.get<{ totals: { co2_per_green_part: number } }>("/api/report?days=90").then((r) => r.totals.co2_per_green_part && setCo2Per(r.totals.co2_per_green_part)).catch(() => {}); }, []);
   const [price, setPrice] = useState(region().subscription_per_rooftop_month);
 
   useEffect(() => { api.get<Meta>("/api/meta").then((m) => setStores(m.rooftops.length)).catch(() => {}); }, []);
@@ -26,7 +28,7 @@ export default function Roi() {
   const greenLines = stores * ros * 12 * altPct / 100 * uptake / 100;
   const custSavings = greenLines * save;
   const marginUplift = greenLines * uplift;
-  const co2 = greenLines * 15;
+  const co2 = greenLines * co2Per;
   const cost = stores * price * 12;
   const dealerGain = carrySaved + marginUplift;
   const roi = cost ? dealerGain / cost : 0;
@@ -51,6 +53,7 @@ export default function Roi() {
           <Field label="Customers who take it (%)" v={uptake} set={setUptake} note="see survey + learning" />
           <Field label={`Customer saving per green line (${region().symbol})`} v={save} set={setSave} step={10} />
           <Field label={`Extra dealer margin per green line (${region().symbol})`} v={uplift} set={setUplift} step={10} note="see Dealer view" />
+          <Field label="CO₂ avoided per green part (kg)" v={co2Per} set={setCo2Per} step={0.5} note="from the data" />
           <Field label={`PartWise price per store / month (${region().symbol})`} v={price} set={setPrice} step={1} />
         </div>
         <div className="card p-5">
@@ -60,7 +63,7 @@ export default function Roi() {
           <Line k="Green part lines / yr" f={`${stores} × ${num(ros)} × 12 × ${altPct}% × ${uptake}%`} v={num(greenLines)} />
           <Line k="Extra dealer margin / yr" f={`green lines × ${inr(uplift)}`} v={inrShort(marginUplift)} />
           <Line k="Customer savings / yr (loyalty)" f={`green lines × ${inr(save)}`} v={inrShort(custSavings)} />
-          <Line k="CO₂ avoided / yr" f="green lines × ~15 kg (catalogue average)" v={kg(co2)} />
+          <Line k="CO₂ avoided / yr" f={`green lines × ${co2Per} kg (average per green part in the data)`} v={kg(co2)} />
           <Line k="PartWise cost / yr (Tekion revenue)" f={`${stores} × ${inr(price)} × 12`} v={inrShort(cost)} />
           <Line big k="Dealer return on PartWise" f="(carrying cost saved + extra margin) ÷ cost" v={`${roi.toFixed(1)}×`} />
           <Line k="Payback" f="cost ÷ dealer gain × 12" v={payback ? `${payback.toFixed(1)} months` : "—"} />

@@ -353,3 +353,40 @@ def test_carmaker_portal_is_scoped_to_its_make(client, staff):
     assert client.get("/api/ros", headers=staff["meera"]).status_code == 403
     assert client.get("/api/dashboard", headers=staff["meera"]).status_code == 403
     assert client.get("/api/oem", headers=staff["sneha"]).status_code == 403
+
+
+# ---------------------------------------------------------------- statistics are consistent everywhere
+def test_history_follows_the_engine_formulas(client, staff):
+    from app import db as _db
+    rows = _db.rows("SELECT * FROM outcomes")
+    green = [r for r in rows if r["chosen_condition"] != "new"]
+    assert green
+    for r in green:
+        assert r["co2_saved_kg"] > 0                                     # never "greener" when it isn't
+        assert r["co2_saved_low"] <= r["co2_saved_kg"] <= r["co2_saved_high"]
+        assert r["idle_value_moved"] in (0,) or r["idle_value_moved"] > 0
+    for r in rows:
+        if r["chosen_condition"] == "new":
+            assert r["co2_saved_kg"] == 0 and r["savings_inr"] == 0
+
+
+def test_dashboard_report_and_ranges_agree(client, staff):
+    k = client.get("/api/dashboard?days=90", headers=staff["admin"]).json()["kpis"]
+    t = client.get("/api/report?days=90", headers=staff["admin"]).json()["totals"]
+    assert k["co2_saved_kg"] == t["co2_avoided_kg"]
+    assert k["customer_savings_inr"] == t["customer_savings_inr"]
+    assert k["idle_value_moved"] == t["idle_stock_recovered_inr"]
+    assert t["co2_avoided_low"] <= t["co2_avoided_kg"] <= t["co2_avoided_high"]
+
+
+def test_every_screen_uses_the_same_part_figures(client, staff):
+    alt = payload(analyze(client, staff, "RO-24817")["Alternator"])
+    chosen = next(o for o in alt["options"] if o["recommended"])
+    assert (chosen["co2_saved_kg"], chosen["green_points"]) == (alt["co2_saved_kg"], alt["green_points"])
+    lo, hi = chosen["co2_saved_range"]
+    assert lo <= chosen["co2_saved_kg"] <= hi
+
+
+def test_learning_accuracy_is_measured_on_held_out_data(client, staff):
+    L = client.get("/api/learning", headers=staff["admin"]).json()
+    assert "held-out" in L["accuracy_note"]

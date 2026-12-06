@@ -310,6 +310,16 @@ def analyze_line(part: dict, vehicle: dict, home: dict, rooftops: list[dict], ru
             lo_f = hi_f = 1.0
         o["co2_range"] = [round(part["new_co2_kg"] * lo_f + transport, 1), round(part["new_co2_kg"] * hi_f + transport, 1)]
 
+    # Per-option impact vs the best new part, so every screen shows the same numbers.
+    for o in options:
+        if o is best_new or o.get("warranty_claim"):
+            o["co2_saved_kg"], o["co2_saved_range"], o["green_points"] = 0.0, [0.0, 0.0], 0
+            continue
+        saved = round(best_new["co2_kg"] - o["co2_kg"], 1)
+        o["co2_saved_kg"] = saved
+        o["co2_saved_range"] = [round(best_new["co2_kg"] - o["co2_range"][1], 1), round(best_new["co2_kg"] - o["co2_range"][0], 1)]
+        o["green_points"] = int(round(saved * rules.green_points.per_kg_co2 / 10.0) * 10) if saved > 0 else 0
+
     savings = (best_new["price"] - pick["price"]) if pick is not best_new else 0
     co2_saved = round(best_new["co2_kg"] - pick["co2_kg"], 1) if pick is not best_new else 0.0
     wait_saved = best_new["wait_days"] - pick["wait_days"] if pick is not best_new else 0
@@ -349,11 +359,12 @@ def impact_of(payload: dict, option_id: str, rules: RuleSet) -> dict:
     opt = option_by_id(payload, option_id)
     new = option_by_id(payload, payload["best_new_id"])
     if opt is None or new is None or opt["id"] == new["id"]:
-        return {"savings_inr": 0, "co2_saved_kg": 0.0, "wait_days_saved": 0, "green_points": 0}
+        return {"savings_inr": 0, "co2_saved_kg": 0.0, "co2_saved_range": [0.0, 0.0], "wait_days_saved": 0, "green_points": 0}
     co2 = round(new["co2_kg"] - opt["co2_kg"], 1)
     return {
         "savings_inr": new["price"] - opt["price"],
         "co2_saved_kg": co2,
         "wait_days_saved": new["wait_days"] - opt["wait_days"],
+        "co2_saved_range": opt.get("co2_saved_range") or [co2, co2],
         "green_points": int(round(co2 * rules.green_points.per_kg_co2 / 10.0) * 10) if co2 > 0 else 0,
     }

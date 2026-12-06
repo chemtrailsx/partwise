@@ -157,7 +157,8 @@ def conn(restore: bool = True) -> sqlite3.Connection:
         _conn.execute("UPDATE ro_lines SET labor_desc='Replace ' || (SELECT lower(name) FROM parts WHERE parts.id=ro_lines.part_id) "
                       "WHERE labor_desc LIKE 'Suspected from customer description%'")
         ocols = {r[1] for r in _conn.execute("PRAGMA table_info(outcomes)")}
-        for col, typ in (("features", "TEXT"), ("accepted", "INTEGER"), ("make", "TEXT"), ("source_kind", "TEXT"), ("dealer_margin", "INTEGER")):
+        for col, typ in (("features", "TEXT"), ("accepted", "INTEGER"), ("make", "TEXT"), ("source_kind", "TEXT"), ("dealer_margin", "INTEGER"),
+                         ("co2_saved_low", "REAL"), ("co2_saved_high", "REAL")):
             if col not in ocols:
                 _conn.execute(f"ALTER TABLE outcomes ADD COLUMN {col} {typ}")
         _conn.commit()

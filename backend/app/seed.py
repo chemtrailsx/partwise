@@ -272,6 +272,13 @@ def _seed_history(c, rng: random.Random, ds=None, region: str = "IN"):
     ds = ds or _India
     PARTS_, MAKES_ = ds.PARTS, ds.MAKES
     transfer_fee = 250 if region == "IN" else 10
+    # Use the very same factors as the live engine (rules.yaml), so simulated and live numbers agree.
+    from .rules import parse_rules
+    rs = parse_rules(default_rules_text(region))
+    factor = {"remanufactured": rs.co2.remanufactured_factor, "recycled": rs.co2.recycled_factor}
+    band = {"remanufactured": rs.co2.remanufactured_range, "recycled": rs.co2.recycled_range}
+    margin_pct = {"store": rs.dealer.store_used_margin, "supplier": rs.dealer.supplier_margin, "oem": rs.dealer.oem_exchange_margin}
+    h = random.Random(11)  # separate stream for the physical details
     parts = {p[0]: p for p in PARTS_}
     non_safety = [p for p in PARTS_ if not p[3]]
     safety = [p for p in PARTS_ if p[3]]
@@ -293,6 +300,16 @@ def _seed_history(c, rng: random.Random, ds=None, region: str = "IN"):
                 alt = 1 if rng.random() < 0.85 else 0
             pid, _, cat, _, price, co2, _ = parts[p[0]]
             feats, accepted = None, None
+            new_co2 = green_co2 = km_used = 0.0
+            offered = None
+            if r >= 0.30 and alt:
+                # The green option offered, computed exactly like engine._co2: part CO2 x factor + transport.
+                offered = h.choice(["remanufactured", "recycled"])
+                km_used = h.uniform(3, 30)
+                new_co2 = co2 + h.choice([0.0, 0.0, rs.co2.oem_logistics_kg])   # new from stock, or a factory order
+                green_co2 = co2 * factor[offered] + km_used * rs.co2.transport_kg_per_km
+                if green_co2 >= new_co2 or new_co2 - green_co2 < 0.1:
+                    alt = 0   # same rule as the engine: a used part that isn't greener is never offered
             if r >= 0.30 and alt:
                 # Customer offered a green part next to new: simulate their choice from a hidden
                 # preference profile (they care more about warranty and wait than the default policy).
@@ -301,7 +318,7 @@ def _seed_history(c, rng: random.Random, ds=None, region: str = "IN"):
                 feats = {
                     "price": round(rng.uniform(0.25, 0.6), 4),
                     "wait": round(rng.choice([-1, 0, 0, 1, 1, 2]) / 3, 4),
-                    "co2": round(rng.uniform(0.6, 0.92), 4),
+                    "co2": (rng.uniform(0, 1) and 0) or round((new_co2 - green_co2) / new_co2, 4),  # first call keeps the random stream stable
                     "warranty": round((g_warranty - n_warranty) / 24, 4),
                     "car_age_fit": round(rng.uniform(-0.3, 0.6), 4),
                 }
@@ -309,32 +326,43 @@ def _seed_history(c, rng: random.Random, ds=None, region: str = "IN"):
                          + 4.0 * feats["warranty"] + 0.5 * feats["car_age_fit"] + 1.2 * progress)
                 accepted = int(rng.random() < 1 / (1 + math.exp(-logit)))
                 decision = "RECYCLED_RECOMMENDED"
-                cond = rng.choice(["remanufactured", "recycled"]) if accepted else "new"
+                if accepted:
+                    rng.choice(["remanufactured", "recycled"])  # keeps the random stream stable
+                cond = offered if accepted else "new"
             elif r >= 0.30:
                 decision, cond = "NEW_RECOMMENDED", "new"
             green = cond != "new"
             savings = int(round(price * feats["price"], -2 if region == "IN" else 0)) if green else 0
-            co2_saved = round(co2 * feats["co2"], 1) if green else 0.0
+            if green:
+                lo_f, hi_f = band[cond]
+                transport = km_used * rs.co2.transport_kg_per_km
+                co2_saved = round(new_co2 - green_co2, 1)
+                co2_lo = round(new_co2 - (co2 * hi_f + transport), 1)
+                co2_hi = round(new_co2 - (co2 * lo_f + transport), 1)
+            else:
+                co2_saved = co2_lo = co2_hi = 0.0
+            green_price = price - savings
             wait_saved = float(max(0, round(feats["wait"] * 3))) if green else 0.0
-            idle = int(price * rng.uniform(0.4, 0.6)) if green and rng.random() < 0.55 else 0
+            idle = green_price if green and rng.random() < 0.55 else 0   # the idle part that was sold
             fee = transfer_fee if green and rng.random() < 0.8 else 0
             ts = d.replace(hour=rng.randint(9, 18), minute=rng.randint(0, 59), second=0, microsecond=0)
-            # Dealer gross margin on the part (same assumptions as rules.yaml -> dealer)
-            if decision in ("WARRANTY",):
+            source = ("store" if fee else h.choice(["supplier", "oem"])) if green else "new"
+            # Dealer gross margin on the part: same percentages as rules.yaml -> dealer
+            if decision == "WARRANTY":
                 margin = 0
             elif green:
-                margin = int((price - savings) * (0.45 if fee else 0.21))
+                margin = int(round(green_price * margin_pct[source]))
             else:
-                margin = int(price * 0.22)
+                margin = int(round(price * rs.dealer.new_part_margin))
             cur = c.execute(
-                "INSERT INTO outcomes (ro_id, line_id, rooftop_id, part_id, category, decision, chosen_condition, had_alternative, savings_inr, co2_saved_kg, wait_days_saved, idle_value_moved, transfer_fee, created_at, features, accepted, make, source_kind, dealer_margin) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                "INSERT INTO outcomes (ro_id, line_id, rooftop_id, part_id, category, decision, chosen_condition, had_alternative, savings_inr, co2_saved_kg, wait_days_saved, idle_value_moved, transfer_fee, created_at, features, accepted, make, source_kind, dealer_margin, co2_saved_low, co2_saved_high) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 (f"RO-{rng.randint(20000, 24700)}", None, roof, pid, cat, decision, cond, alt,
                  savings, co2_saved, wait_saved, idle, fee, ts.isoformat(timespec="seconds"),
                  json.dumps(feats) if feats else None, accepted,
                  rng.choices(MAKES_, weights=[30, 22, 14, 12, 9, 7, 6])[0],
-                 ("store" if fee else rng.choice(["supplier", "oem"])) if green else "new", margin),
+                 source, margin, co2_lo, co2_hi),
             )
-            _maybe_claim(c, cur.lastrowid, pid, cat, cond, ts, price - savings if green else price)
+            _maybe_claim(c, cur.lastrowid, pid, cat, cond, ts, green_price if green else price)
 
 
 _claims_rng = random.Random(7)

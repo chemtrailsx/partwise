@@ -6,7 +6,7 @@ import { Stat, inr, inrShort, kg, num, region } from "../ui";
 
 interface Dash {
   days: number;
-  kpis: { lines_analyzed: number; co2_saved_kg: number; customer_savings_inr: number; recycled_uptake: number; wait_days_avoided: number; idle_value_moved: number; savings_per_ro_line: number; green_parts_fitted: number; dealer_margin_inr: number; avg_margin_green_inr: number; avg_margin_new_inr: number };
+  kpis: { lines_analyzed: number; co2_saved_kg: number; co2_saved_low: number; co2_saved_high: number; co2_per_green_part: number; customer_savings_inr: number; recycled_uptake: number; wait_days_avoided: number; idle_value_moved: number; savings_per_ro_line: number; green_parts_fitted: number; dealer_margin_inr: number; avg_margin_green_inr: number; avg_margin_new_inr: number };
   weekly: { week: string; co2: number; co2_per_day: number; savings: number; lines: number; uptake: number }[];
   by_rooftop: { rooftop: string; co2: number; savings: number; uptake: number }[];
   by_category: { category: string; co2: number; count: number }[];
@@ -62,11 +62,13 @@ export default function Dashboard() {
       </div>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="CO₂ avoided" value={kg(k.co2_saved_kg)} sub={`≈ ${num(trees)} trees' yearly absorption`} accent />
+        <Stat label="CO₂ avoided (estimate)" value={kg(k.co2_saved_kg)} sub={`range ${kg(k.co2_saved_low)}–${kg(k.co2_saved_high)} · ≈${num(trees)} trees for a year*`} accent />
         <Stat label="Customer savings" value={inrShort(k.customer_savings_inr)} sub={`${inr(k.savings_per_ro_line)} avg per green part`} accent />
-        <Stat label="Recycled uptake" value={`${Math.round(k.recycled_uptake * 100)}%`} sub="when a safe alternative existed" />
+        <Stat label="Green-part uptake" value={`${Math.round(k.recycled_uptake * 100)}%`} sub="when a safe alternative existed" />
         <Stat label="Wait days avoided" value={k.wait_days_avoided.toFixed(0)} sub={`${k.green_parts_fitted} green parts fitted`} />
       </div>
+
+      <div className="-mt-3 text-[11px] text-slate-500">CO₂ figures are estimates from the catalogue's per-part CO₂ values and the factors in the rules (see How it works → How the numbers are calculated). *Trees: about 21 kg CO₂ absorbed per tree per year, a common rough figure. The 90-day history is simulated with the same formulas as live jobs.</div>
 
       <div className="card border-mint-700/50 p-5">
         <div className="mb-3 font-bold">Dealer view: does it pay?</div>
@@ -74,7 +76,7 @@ export default function Dashboard() {
           <Stat label="Parts gross margin" value={inrShort(k.dealer_margin_inr)} sub={`last ${days} days`} />
           <Stat label="Avg margin per green part" value={inr(k.avg_margin_green_inr)} sub={`vs ${inr(k.avg_margin_new_inr)} per new part`} accent={k.avg_margin_green_inr >= k.avg_margin_new_inr} />
           <Stat label="Idle stock turned into cash" value={inrShort(k.idle_value_moved)} sub="parts unsold 12+ months" accent />
-          <Stat label="Customers kept" value={`${k.green_parts_fitted}`} sub="jobs that would often go to a local garage on price" />
+          <Stat label="Green parts chosen" value={`${k.green_parts_fitted}`} sub="customers who took the cheaper remanufactured or recycled part" />
         </div>
         <div className="mt-2 text-[11px] text-slate-500">Green parts earn a higher margin percentage (cheap salvage or exchange cost) on a lower price, and they release cash tied up in old stock. Margin assumptions are set in rules.yaml (dealer section).</div>
       </div>
@@ -144,7 +146,7 @@ export default function Dashboard() {
 
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="card p-5">
-          <div className="mb-3 font-bold">Recycled uptake by rooftop</div>
+          <div className="mb-3 font-bold">Green-part uptake by rooftop</div>
           <ResponsiveContainer width="100%" height={230}>
             <BarChart data={d.by_rooftop} layout="vertical" margin={{ left: 30 }}>
               <CartesianGrid stroke="#22362f" horizontal={false} />

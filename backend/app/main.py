@@ -844,12 +844,13 @@ def customer_choose(token: str, body: ChooseBody):
                     feats = learning.decision_features(g, new_opt)
                     accepted = int(opt["condition"] != "new")
             source_kind = "new" if opt["condition"] == "new" else (opt.get("supplier_kind") or "store")
-            c.execute("INSERT INTO outcomes (ro_id, line_id, rooftop_id, part_id, category, decision, chosen_condition, had_alternative, savings_inr, co2_saved_kg, wait_days_saved, idle_value_moved, transfer_fee, created_at, features, accepted, make, source_kind, dealer_margin) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            c.execute("INSERT INTO outcomes (ro_id, line_id, rooftop_id, part_id, category, decision, chosen_condition, had_alternative, savings_inr, co2_saved_kg, wait_days_saved, idle_value_moved, transfer_fee, created_at, features, accepted, make, source_kind, dealer_margin, co2_saved_low, co2_saved_high) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                       (ro["id"], line_id, ro["rooftop_id"], line["part_id"], line["category"], line["recommendation"]["decision"],
                        opt["condition"], int(any(o["eligible"] and o["condition"] != "new" for o in p["options"])),
                        imp["savings_inr"], imp["co2_saved_kg"], imp["wait_days_saved"], idle_value, fee, db.now(),
                        json.dumps(feats) if feats else None, accepted,
-                       ro["vehicle"]["make_model"].split()[0], source_kind, opt.get("dealer_margin", 0)))
+                       ro["vehicle"]["make_model"].split()[0], source_kind, opt.get("dealer_margin", 0),
+                       imp["co2_saved_range"][0], imp["co2_saved_range"][1]))
             db.audit(c, ro["id"], "Customer", "CUSTOMER_CHOSE",
                      {"part": line["part_name"], "option": option_id, "type": opt["kind"], "savings_inr": imp["savings_inr"], "co2_saved_kg": imp["co2_saved_kg"]})
             db.audit(c, ro["id"], "PartWise → ARC", "ARC_WRITEBACK",
@@ -1062,6 +1063,9 @@ def esg_report(days: int = 90, make: str | None = None):
         "rules_version": rules.version,
         "totals": {
             "co2_avoided_kg": round(sum(r["co2_saved_kg"] for r in rows), 1),
+            "co2_avoided_low": round(sum(r["co2_saved_low"] if r.get("co2_saved_low") is not None else r["co2_saved_kg"] for r in rows), 1),
+            "co2_avoided_high": round(sum(r["co2_saved_high"] if r.get("co2_saved_high") is not None else r["co2_saved_kg"] for r in rows), 1),
+            "co2_per_green_part": round(sum(r["co2_saved_kg"] for r in green) / len(green), 1) if green else 0,
             "parts_reused": len(green),
             "remanufactured": sum(1 for r in green if r["chosen_condition"] == "remanufactured"),
             "recycled": sum(1 for r in green if r["chosen_condition"] == "recycled"),
@@ -1275,7 +1279,9 @@ def oem_portal(days: int = 365):
             "uptake": round(len(green) / max(1, sum(1 for r in rows if r["had_alternative"])), 3),
             "co2_avoided_kg": round(sum(r["co2_saved_kg"] for r in rows), 1),
             "customer_savings": sum(r["savings_inr"] for r in rows),
-            "carmaker_reman_revenue": sum(r["new_price"] - r["savings_inr"] for r in oem_reman),
+            # Estimated at what the dealer pays the carmaker: retail price minus the dealer's reman margin.
+            "carmaker_reman_revenue": int(round(sum((r["new_price"] - r["savings_inr"]) * (1 - current_rules().dealer.oem_exchange_margin) for r in oem_reman))),
+            "carmaker_reman_retail": sum(r["new_price"] - r["savings_inr"] for r in oem_reman),
         },
         "by_store": [{"store": k, **v, "green_share": round(v["green"] / v["lines"], 3) if v["lines"] else 0} for k, v in by_store.items()],
         "parts": sorted([{"part": k, **v, "in_carmaker_catalogue": v["part_id"] in listed} for k, v in demand.items()], key=lambda x: -x["green"])[:12],
@@ -1467,6 +1473,9 @@ def dashboard(days: int = 90):
         "kpis": {
             "lines_analyzed": len(rows),
             "co2_saved_kg": round(sum(r["co2_saved_kg"] for r in rows), 1),
+            "co2_saved_low": round(sum(r["co2_saved_low"] if r.get("co2_saved_low") is not None else r["co2_saved_kg"] for r in rows), 1),
+            "co2_saved_high": round(sum(r["co2_saved_high"] if r.get("co2_saved_high") is not None else r["co2_saved_kg"] for r in rows), 1),
+            "co2_per_green_part": round(sum(r["co2_saved_kg"] for r in green) / len(green), 1) if green else 0,
             "customer_savings_inr": sum(r["savings_inr"] for r in rows),
             "recycled_uptake": round(len(green) / len(with_alt), 3) if with_alt else 0,
             "wait_days_avoided": sum(r["wait_days_saved"] for r in rows),

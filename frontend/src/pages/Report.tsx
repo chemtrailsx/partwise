@@ -6,7 +6,7 @@ import { inr, inrShort, kg, num } from "../ui";
 interface Group { name: string; co2: number; parts: number; savings: number; lines: number }
 interface Rep {
   dealer_group: string; prepared_for: string; period: { from: string; to: string; days: number }; generated_at: string; rules_version: number;
-  totals: { co2_avoided_kg: number; parts_reused: number; remanufactured: number; recycled: number; lines_analyzed: number; uptake: number;
+  totals: { co2_avoided_kg: number; co2_avoided_low: number; co2_avoided_high: number; co2_per_green_part: number; parts_reused: number; remanufactured: number; recycled: number; lines_analyzed: number; uptake: number;
     customer_savings_inr: number; idle_stock_recovered_inr: number; safety_lines_new_only: number };
   by_rooftop: Group[]; by_category: Group[]; by_make: Group[]; by_source: Record<string, number>;
   monthly_co2: { month: string; co2: number }[]; makes: string[];
@@ -68,7 +68,7 @@ export default function Report() {
         </div>
 
         <div className="mt-5 grid grid-cols-2 gap-3 md:grid-cols-4">
-          <K label="CO₂e avoided" value={kg(T.co2_avoided_kg)} sub={`range ${kg(T.co2_avoided_kg * (1 - r.co2_range.remanufactured[1]) / (1 - r.methodology.remanufactured_factor))}–${kg(T.co2_avoided_kg * (1 - r.co2_range.remanufactured[0]) / (1 - r.methodology.remanufactured_factor))}`} />
+          <K label="CO₂ avoided (estimate)" value={kg(T.co2_avoided_kg)} sub={`range ${kg(T.co2_avoided_low)}–${kg(T.co2_avoided_high)}`} />
           <K label="Parts reused" value={num(T.parts_reused)} sub={`${T.remanufactured} remanufactured · ${T.recycled} recycled`} />
           <K label="Reuse rate" value={`${Math.round(T.uptake * 100)}%`} sub="when a safe used part existed" />
           <K label="Customer savings" value={inrShort(T.customer_savings_inr)} />

@@ -72,7 +72,59 @@ export default function How() {
         </div>
       </div>
 
+      <NumbersExplained />
+
       <div className="text-xs text-slate-500">In this demo, ARC is simulated with sample repair orders and stock. In production, PartWise reads the same information from Tekion ARC.</div>
+    </div>
+  );
+}
+
+const KIND: Record<string, string> = {
+  measured: "bg-mint-500/15 text-mint-700",
+  calculated: "bg-malibu-400/20 text-malibu-700",
+  estimate: "bg-amber-100 text-amber-800",
+  assumption: "bg-orange-100 text-orange-800",
+  simulated: "bg-slate-200 text-slate-700",
+};
+
+const NUMBERS: [string, string, string, string][] = [
+  // stat, how it is calculated, basis, kind
+  ["Customer saving per part", "Price of the best new option − price of the part chosen", "Prices in stock and the catalogue", "calculated"],
+  ["CO₂ of a new part", "Catalogue CO₂ value for the part + 2 kg freight if ordered from the factory, or + km × 0.15 kg if moved between stores", "Per-part values are illustrative estimates, not LCA data; replace with OEM/LCA figures", "estimate"],
+  ["CO₂ of a remanufactured part", "Catalogue CO₂ × 18% + km × 0.15 kg (range: × 10–35%)", "18% from the BORG Automotive LCA for alternators (≈82% lower); the range covers other part types", "estimate"],
+  ["CO₂ of a tested recycled part", "Catalogue CO₂ × 8% + km × 0.15 kg (range: × 3–15%)", "Assumption: cleaning, testing and handling only", "assumption"],
+  ["CO₂ avoided", "CO₂ of the best new option − CO₂ of the part chosen; shown with a low–high range", "From the rows above; a used part that isn't greener than new is never recommended", "estimate"],
+  ["Distance between stores", "Straight-line distance × 1.5", "Approximates roads; real routing would replace it", "estimate"],
+  ["Green Points", "CO₂ avoided × 10, rounded to the nearest 10", "Dealer's rule, set in the rules file", "calculated"],
+  ["Labour and tax", "Catalogue labour hours × hourly rate; tax % from the rules", "Region rules (GST in India, sales tax in Texas)", "calculated"],
+  ["Dealer margin", "Part price × margin % by source (new 22%, store stock 45%, supplier 18%, carmaker reman 25%)", "Assumed percentages, set in the rules; replace with the dealer's real costs", "assumption"],
+  ["Idle stock turned into cash", "Price of a part sold that had been in stock more than 365 days", "Stock age in the inventory", "calculated"],
+  ["Green-part uptake", "Green parts chosen ÷ jobs where a safe green part was offered", "Customer choices", "measured"],
+  ["Comeback rate", "Comebacks logged ÷ parts fitted, by part type", "Logged by staff; the sample history is simulated", "measured"],
+  ["Learning accuracy", "Share of held-out decisions (1 in 4, not used for fitting) the model predicts correctly, vs always guessing the usual answer", "Customer choices", "measured"],
+  ["Carmaker reman revenue", "Retail price of carmaker reman parts sold × (1 − dealer's 25% margin)", "Estimate of what dealers paid the carmaker", "estimate"],
+  ["90-day history, dashboard trends, ESG totals", "Generated with the same formulas as live jobs; live jobs add to it", "Sample data for the demo, labelled everywhere", "simulated"],
+  ["Survey results", "Counts and medians of submitted answers", "Real people only; never simulated", "measured"],
+];
+
+function NumbersExplained() {
+  return (
+    <div className="card p-5">
+      <div className="mb-1 flex items-center gap-2 font-bold"><Leaf size={17} className="text-mint-600" /> How the numbers are calculated</div>
+      <div className="mb-3 text-sm text-slate-500">Every figure on the site comes from one of these formulas. The tag says how solid it is: <b>measured</b> from what people did, <b>calculated</b> exactly from prices and rules, an <b>estimate</b> with stated inputs, an <b>assumption</b> to be replaced with real data, or <b>simulated</b> sample data.</div>
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead className="text-left text-xs uppercase tracking-wider text-slate-500"><tr><th className="py-2 pr-3">Figure</th><th className="pr-3">How it's calculated</th><th className="pr-3">Basis</th><th></th></tr></thead>
+          <tbody>{NUMBERS.map(([stat, how, basis, kind]) => (
+            <tr key={stat} className="border-t border-ink-800 align-top">
+              <td className="py-2 pr-3 font-semibold">{stat}</td>
+              <td className="py-2 pr-3 text-slate-700">{how}</td>
+              <td className="py-2 pr-3 text-slate-500">{basis}</td>
+              <td className="py-2"><span className={`chip ${KIND[kind]}`}>{kind}</span></td>
+            </tr>
+          ))}</tbody>
+        </table>
+      </div>
     </div>
   );
 }

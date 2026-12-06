@@ -67,6 +67,13 @@ def analyse(current_weights: dict[str, float]) -> dict:
 
     X = np.array([[json.loads(r["features"])[f] for f in FEATURES] for r in rows], dtype=float)
     y = np.array([r["accepted"] for r in rows], dtype=float)
+    # Honest accuracy: fit on 3 of every 4 decisions, test on the 4th (never seen in training).
+    test = np.arange(n) % 4 == 0
+    _b, _c, _ = _fit(X[~test], y[~test])
+    Zt = (X[test] - X[~test].mean(axis=0)) / np.where(X[~test].std(axis=0) == 0, 1, X[~test].std(axis=0))
+    p_test = 1 / (1 + np.exp(-(_b + Zt @ _c)))
+    holdout_acc = float(((p_test >= 0.5) == (y[test] == 1)).mean())
+    holdout_base = float(((y[~test].mean() >= 0.5) == (y[test] == 1)).mean())  # always guess the training majority
     bias, coef, p = _fit(X, y)
 
     # coef is already "effect of a typical (1 SD) difference" because features were standardised.
@@ -85,8 +92,8 @@ def analyse(current_weights: dict[str, float]) -> dict:
         blended[others] = rest / rest.sum() * (1 - co2_floor) if rest.sum() > 0 else (1 - co2_floor) / len(others)
         blended[ci] = co2_floor
 
-    accuracy = float(((p >= 0.5) == (y == 1)).mean())
-    baseline = float(max(y.mean(), 1 - y.mean()))
+    accuracy = holdout_acc
+    baseline = holdout_base
     insights = []
     ratio = {f: (learned[i] / cur_v[i]) if cur_v[i] > 0 else None for i, f in enumerate(FEATURES)}
     for f, r in sorted(ratio.items(), key=lambda kv: -(kv[1] or 0)):
@@ -105,6 +112,7 @@ def analyse(current_weights: dict[str, float]) -> dict:
         "evidence_share": round(alpha, 3),
         "co2_floor": round(float(co2_floor), 3),
         "accuracy": round(accuracy, 3),
+        "accuracy_note": f"on {int(test.sum())} held-out decisions not used for fitting",
         "baseline_accuracy": round(baseline, 3),
         "insights": insights[:3],
     }
