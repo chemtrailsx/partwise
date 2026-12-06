@@ -6,7 +6,7 @@ import {
   Truck, Leaf, Clock, IndianRupee, ShieldCheck, Lock, Eye, ExternalLink, RefreshCw, Trash2, Plus, Smartphone, Mic, Wrench,
 } from "lucide-react";
 import { api, can, type Line, type Option, type Part, type RO } from "../api";
-import { DecisionChip, KindBadge, StatusPill, inr, ready, Spinner, kindLabel, dist, odo, region, presenterMode } from "../ui";
+import { DecisionChip, KindBadge, StatusPill, inr, ready, Spinner, kindLabel, dist, odo, region, presenterMode, since } from "../ui";
 
 const STEPS = [
   { icon: Search, label: "Stock search", sub: "all rooftops" },
@@ -169,6 +169,17 @@ export default function RODetail() {
       </div>
 
       {ro.awaiting_inspection && <InspectionBanner ro={ro} onRo={setRo} />}
+      {!!ro.photos?.length && (
+        <div className="card p-4">
+          <div className="label mb-2">Inspection photos from the bay</div>
+          <div className="flex flex-wrap gap-3">{ro.photos.map((p) => (
+            <a key={p.id} href={p.url} target="_blank" rel="noreferrer" className="w-36 overflow-hidden rounded-xl border border-ink-700">
+              <img src={p.url} alt={p.note || "Inspection photo"} className="h-24 w-full object-cover" />
+              <div className="truncate px-2 py-1 text-[11px] text-slate-600">{p.note || "Photo"} · {p.taken_by}</div>
+            </a>
+          ))}</div>
+        </div>
+      )}
 
       {(!analysed || editLines) && !locked && can("advisor", "technician") && <LineEditor ro={ro} onChange={setRo} />}
 
@@ -278,7 +289,8 @@ export default function RODetail() {
                     ))}
                   </div>
                 )}
-                <div className="mt-2 text-xs text-slate-500">Choice written back to the ARC repair order. {canView("/audit") && <Link className="text-mint-300 underline" to={`/audit?ro=${ro.id}`}>View audit trail</Link>}</div>
+                <div className="mt-2 text-xs text-slate-500">Choice written back to the ARC repair order. {canView("/audit") && <Link className="text-mint-300 underline" to={`/audit?ro=${ro.id}`}>View audit trail</Link>}
+                  {canView("/warranty") && <> · <Link className="text-mint-300 underline" to={`/warranty?ro=${ro.id}`}>Log a comeback</Link></>}</div>
               </div>
             )}
 
@@ -302,7 +314,9 @@ export default function RODetail() {
                   <iframe key={phoneKey} src={`/c/${ro.customer_token}?embed=1`} className="h-[600px] w-full rounded-[1.6rem] bg-white" title="Customer phone" />
                 </div>
                 {ro.status === "awaiting_customer" && (
-                  <div className="mt-3 flex items-center justify-center gap-2 text-xs text-slate-500"><Spinner /> Waiting for the customer to choose…</div>
+                  <div className="mt-3 flex items-center justify-center gap-2 text-xs text-slate-500"><Spinner />
+                    {ro.customer_viewed_at ? `Customer opened it ${since(ro.customer_viewed_at)} ago · waiting to choose` : `Sent ${since(ro.approved_at)} ago · not opened yet`}
+                  </div>
                 )}
               </div>
             )}

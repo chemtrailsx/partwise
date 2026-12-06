@@ -161,6 +161,8 @@ RECALLS = [
      "Free replacement with the updated OEM starter motor"),
     ("RC-2026-002", "Maruti Baleno", 2019, 2020, "PWM-0340", "Power window motor may overheat",
      "Free replacement with a revised OEM motor"),
+    ("RC-2026-009", "Hyundai Creta", 2015, 2017, "WPM-3310", "Water pump seal may leak coolant",
+     "Free replacement with an updated OEM water pump"),
 ]
 
 
@@ -324,7 +326,7 @@ def _seed_history(c, rng: random.Random, ds=None, region: str = "IN"):
                 margin = int((price - savings) * (0.45 if fee else 0.21))
             else:
                 margin = int(price * 0.22)
-            c.execute(
+            cur = c.execute(
                 "INSERT INTO outcomes (ro_id, line_id, rooftop_id, part_id, category, decision, chosen_condition, had_alternative, savings_inr, co2_saved_kg, wait_days_saved, idle_value_moved, transfer_fee, created_at, features, accepted, make, source_kind, dealer_margin) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 (f"RO-{rng.randint(20000, 24700)}", None, roof, pid, cat, decision, cond, alt,
                  savings, co2_saved, wait_saved, idle, fee, ts.isoformat(timespec="seconds"),
@@ -332,12 +334,41 @@ def _seed_history(c, rng: random.Random, ds=None, region: str = "IN"):
                  rng.choices(MAKES_, weights=[30, 22, 14, 12, 9, 7, 6])[0],
                  ("store" if fee else rng.choice(["supplier", "oem"])) if green else "new", margin),
             )
+            _maybe_claim(c, cur.lastrowid, pid, cat, cond, ts, price - savings if green else price)
+
+
+_claims_rng = random.Random(7)
+# Simulated 12-month comeback rates by part type (illustrative): the pilot replaces these with real claims.
+CLAIM_RATE = {"new": 0.025, "remanufactured": 0.03, "recycled": 0.045}
+CLAIM_REASONS = {
+    "electrical": ["Not charging / intermittent output", "Noisy bearing", "Connector fault"],
+    "engine": ["Leak at gasket", "Overheating returned", "Noise under load"],
+    "hvac": ["Weak cooling", "Clutch noise"],
+    "transmission": ["Hard shifting", "Noise in gear"],
+    "body": ["Fitment gap", "Paint mismatch", "Water ingress"],
+}
+
+
+def _maybe_claim(c, outcome_id, part_id, category, condition, fitted_at, cost):
+    r = _claims_rng
+    if r.random() >= CLAIM_RATE.get(condition, 0.02):
+        return
+    claimed = fitted_at + timedelta(days=r.randint(5, 45))
+    if claimed > datetime.now():
+        return
+    row = c.execute("SELECT make, ro_id, source_kind FROM outcomes WHERE id=?", (outcome_id,)).fetchone()
+    reason = r.choice(CLAIM_REASONS.get(category, ["Fault returned"]))
+    c.execute("INSERT INTO part_claims (outcome_id, ro_id, part_id, make, condition, source_kind, fitted_at, claimed_at, reason, resolution, cost, logged_by, simulated) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,1)",
+              (outcome_id, row[1], part_id, row[0], condition, row[2], fitted_at.isoformat(timespec="seconds"),
+               claimed.isoformat(timespec="seconds"), reason, r.choice(["Replaced under warranty", "Repaired", "No fault found"]),
+               int(cost), "system"))
 
 
 def ensure_seeded():
     if not db.row("SELECT 1 AS x FROM rooftops LIMIT 1"):
         seed()
-    elif not db.row("SELECT 1 AS x FROM suppliers LIMIT 1") or not db.row("SELECT 1 AS x FROM users LIMIT 1"):
+    elif (not db.row("SELECT 1 AS x FROM suppliers LIMIT 1") or not db.row("SELECT 1 AS x FROM users LIMIT 1")
+          or not db.row("SELECT 1 AS x FROM users WHERE username='meera'")):
         region = current_region()
         with db.tx() as c:
             seed_marketplace(c, region)

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Leaf, LogIn, ClipboardList, Wrench, Package, ShieldCheck } from "lucide-react";
+import { Leaf, LogIn, ClipboardList, Wrench, Package, ShieldCheck, Factory } from "lucide-react";
 import { api, setSession, type Me } from "../api";
 import { Spinner } from "../ui";
 
@@ -10,6 +10,7 @@ const ROLE_INFO: Record<Me["role"], { icon: any; does: string }> = {
   advisor: { icon: ClipboardList, does: "Runs PartWise, edits part lines, approves estimates" },
   technician: { icon: Wrench, does: "Confirms each part on the car before the quote goes out" },
   parts: { icon: Package, does: "Grades used parts by photo, stocks them, lists supplier stock" },
+  oem: { icon: Factory, does: "Carmaker view: reman uptake, catalogue gaps and reliability for its brand only" },
   admin: { icon: ShieldCheck, does: "Everything, plus rules, learned weights, suppliers and reset" },
 };
 
@@ -31,7 +32,7 @@ export default function Login() {
     try {
       const r = await api.post<{ token: string; user: Me }>("/api/auth/login", { username: u, password: p });
       setSession(r.token, r.user);
-      nav(r.user.role === "parts" ? "/grade" : "/ros");
+      nav(r.user.role === "parts" ? "/grade" : r.user.role === "oem" ? "/oem" : r.user.role === "technician" ? "/bay" : "/ros");
     } catch (e: any) { setErr(e.message); } finally { setBusy(false); }
   }
 

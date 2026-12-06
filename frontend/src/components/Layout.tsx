@@ -1,10 +1,13 @@
 import { useEffect, useState } from "react";
 import { Navigate, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { ClipboardList, LayoutDashboard, Network, SlidersHorizontal, ScrollText, RotateCcw, Leaf, Smartphone, Camera, Store, FileText, LogOut, UserCircle2, Lightbulb, Calculator, ClipboardCheck, Presentation } from "lucide-react";
+import { ClipboardList, LayoutDashboard, Network, SlidersHorizontal, ScrollText, RotateCcw, Leaf, Smartphone, Camera, Store, FileText, LogOut, UserCircle2, Lightbulb, Calculator, ClipboardCheck, Presentation, Wrench, ShieldCheck, Factory } from "lucide-react";
 import { canView, homePath } from "../access";
+import AlertCenter from "./AlertCenter";
 import { api, can, clearSession, currentToken, currentUser, setSession, type Me, type Meta } from "../api";
 
 const NAV = [
+  { to: "/bay", label: "Bay mode", icon: Wrench },
+  { to: "/oem", label: "Carmaker portal", icon: Factory },
   { to: "/ros", label: "Advisor Console", icon: ClipboardList },
   { to: "/dashboard", label: "Impact Dashboard", icon: LayoutDashboard },
   { to: "/network", label: "Parts Network", icon: Network },
@@ -13,6 +16,7 @@ const NAV = [
   { to: "/report", label: "ESG Report", icon: FileText },
   { to: "/rules", label: "Rules & What-if", icon: SlidersHorizontal },
   { to: "/audit", label: "Audit Log", icon: ScrollText },
+  { to: "/warranty", label: "Warranty & reliability", icon: ShieldCheck },
   { to: "/how", label: "How it works", icon: Lightbulb },
   { to: "/roi", label: "ROI calculator", icon: Calculator },
 ];
@@ -132,6 +136,7 @@ export default function Layout() {
           </select>
         </header>
         <main className="mx-auto max-w-[1400px] p-4 md:p-8 print:max-w-none print:p-0">
+          {me && me.role !== "oem" && me.role !== "parts" && <AlertCenter />}
           <Outlet />
         </main>
       </div>

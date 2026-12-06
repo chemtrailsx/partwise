@@ -36,4 +36,4 @@ def login(client, username):
 
 @pytest.fixture()
 def staff(client):
-    return {u: login(client, u) for u in ("sneha", "ravi", "asha", "admin")}
+    return {u: login(client, u) for u in ("sneha", "ravi", "asha", "meera", "admin")}

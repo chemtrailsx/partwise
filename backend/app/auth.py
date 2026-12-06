@@ -24,12 +24,14 @@ ROLES = {
     "advisor": "Service advisor",
     "technician": "Technician",
     "parts": "Parts clerk",
+    "oem": "Carmaker partner",
     "admin": "Dealer admin",
 }
 DEMO_USERS = [
     ("sneha", "Sneha K.", "advisor"),
     ("ravi", "Ravi M.", "technician"),
     ("asha", "Asha P.", "parts"),
+    ("meera", "Meera S. (Hyundai)", "oem"),
     ("admin", "Dealer Admin", "admin"),
 ]
 TOKEN_HOURS = 12
@@ -47,11 +49,16 @@ def _hash(password: str, salt: str) -> str:
     return hashlib.pbkdf2_hmac("sha256", password.encode(), salt.encode(), 120_000).hex()
 
 
+# A carmaker partner only sees data for its own make.
+OEM_SCOPE = {"meera": "Hyundai"}
+
+
 def seed_users(c) -> None:
-    if c.execute("SELECT COUNT(*) FROM users").fetchone()[0]:
-        return
+    """Adds any missing demo account (idempotent, so new roles appear in older databases)."""
     pw = demo_password()
     for username, name, role in DEMO_USERS:
+        if c.execute("SELECT 1 FROM users WHERE username=?", (username,)).fetchone():
+            continue
         salt = secrets.token_hex(8)
         c.execute("INSERT INTO users VALUES (?,?,?,?,?)", (username, name, role, salt, _hash(pw, salt)))
 
@@ -77,7 +84,7 @@ def _unb64(s: str) -> bytes:
 
 
 def issue(user: dict) -> str:
-    payload = _b64(json.dumps({"u": user["username"], "n": user["name"], "r": user["role"],
+    payload = _b64(json.dumps({"u": user["username"], "n": user["name"], "r": user["role"], "s": OEM_SCOPE.get(user["username"]),
                                "exp": int(time.time()) + TOKEN_HOURS * 3600}).encode())
     sig = _b64(hmac.new(_secret(), payload.encode(), hashlib.sha256).digest())
     return f"{payload}.{sig}"
@@ -107,4 +114,5 @@ def login(username: str, password: str) -> dict | None:
 
 
 def public_user(data: dict) -> dict:
-    return {"username": data["u"], "name": data["n"], "role": data["r"], "role_label": ROLES.get(data["r"], data["r"])}
+    return {"username": data["u"], "name": data["n"], "role": data["r"], "role_label": ROLES.get(data["r"], data["r"]),
+            "scope": data.get("s")}

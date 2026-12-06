@@ -33,7 +33,7 @@ export default function Customer() {
   const L: Lang = lang ?? v?.lang ?? "en";
   const T = (k: string, vars?: Record<string, string | number>) => t(L, k, vars);
 
-  const load = (lg: Lang | null = lang) => api.get<CView>(`/api/customer/${token}${lg ? `?lang=${lg}` : ""}`).then((d) => {
+  const load = (lg: Lang | null = lang) => api.get<CView>(`/api/customer/${token}?${lg ? `lang=${lg}&` : ""}${new URLSearchParams(location.search).get("embed") ? "preview=1" : ""}`).then((d) => {
     setV(d);
     setPick((prev) => Object.keys(prev).length ? prev : Object.fromEntries(d.lines.map((l) => [l.line_id, l.chosen_id ?? l.recommended_id])));
   }).catch((e) => setErr(e.message));

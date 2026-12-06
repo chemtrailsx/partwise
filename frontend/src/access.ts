@@ -15,6 +15,9 @@ const ACCESS: Record<string, Role[]> = {
   "/audit": [],
   "/how": ["advisor", "technician", "parts"],
   "/roi": [],
+  "/bay": ["technician"],
+  "/warranty": ["advisor", "technician"],
+  "/oem": ["oem"],
 };
 
 export function canView(path: string): boolean {
@@ -26,4 +29,4 @@ export function canView(path: string): boolean {
 }
 
 /** The first page this role may open: where to send someone who lands on a page that isn't theirs. */
-export const homePath = () => ["/ros", "/network", "/how"].find(canView) ?? "/how";
+export const homePath = () => (currentUser()?.role === "technician" ? ["/bay"] : []).concat(["/ros", "/oem", "/network", "/how"]).find(canView) ?? "/how";

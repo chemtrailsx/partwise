@@ -72,7 +72,18 @@ ROLE_RULES = [
     ("GET", r"^/api/learning$", set()),
     ("POST", r"^/api/admin/reset$", set()),
     ("POST", r"^/api/admin/presenter$", set()),
+    ("GET", r"^/api/events$", {"advisor", "technician"}),
+    ("GET", r"^/api/bay$", {"technician"}),
+    ("POST", r"^/api/ros/[^/]+/photos$", {"technician"}),
+    ("GET", r"^/api/ros/[^/]+/photos/\d+$", {"advisor", "technician"}),
+    ("GET", r"^/api/fitted$", {"advisor", "technician"}),
+    ("GET", r"^/api/claims$", {"advisor", "technician"}),
+    ("POST", r"^/api/claims$", {"advisor", "technician"}),
+    ("GET", r"^/api/reliability$", {"advisor", "technician", "oem"}),
+    ("GET", r"^/api/oem$", {"oem"}),
 ]
+# A carmaker partner is outside the dealership: it may only reach these.
+OEM_ALLOWED = [r"^/api/oem$", r"^/api/reliability$", r"^/api/auth/", r"^/api/meta$"]
 ROLE_WORDS = {"advisor": "a service advisor", "technician": "a technician", "parts": "a parts clerk"}
 
 
@@ -108,6 +119,8 @@ async def _seed_and_authorize(request: Request, call_next):
     user = auth.verify(header[7:] if header.lower().startswith("bearer ") else None)
     if not user:
         return JSONResponse({"detail": "Please sign in"}, status_code=401)
+    if user["r"] == "oem" and not any(re.match(rx, request.url.path) for rx in OEM_ALLOWED):
+        return JSONResponse({"detail": "Carmaker partners can only open the carmaker portal."}, status_code=403)
     if need != "staff" and user["r"] != "admin" and user["r"] not in need:
         allowed = " or ".join(ROLE_WORDS.get(r, r) for r in sorted(need)) if need else "the dealer admin"
         return JSONResponse({"detail": f"Only {allowed} can do this. You're signed in as {auth.ROLES.get(user['r'], user['r'])}."}, status_code=403)
@@ -210,6 +223,9 @@ def ro_detail(ro_id: str) -> dict:
     ro["rooftop"] = db.row("SELECT * FROM rooftops WHERE id=?", (ro["rooftop_id"],))
     ro["transfers"] = db.rows("SELECT * FROM transfers WHERE ro_id=? ORDER BY id", (ro_id,))
     ro["billing"] = current_rules().billing.model_dump()
+    ro["photos"] = [{"id": p["id"], "note": p["note"], "taken_by": p["taken_by"], "at": p["created_at"],
+                     "url": f"/api/ros/{ro_id}/photos/{p['id']}"}
+                    for p in db.rows("SELECT id, note, taken_by, created_at FROM ro_photos WHERE ro_id=? ORDER BY id", (ro_id,))]
     ro["sms"] = db.rows("SELECT * FROM sms_outbox WHERE ro_id=? ORDER BY id DESC", (ro_id,))
     return ro
 
@@ -742,8 +758,12 @@ def _localize(view: dict, lang: str) -> dict:
 
 
 @app.get("/api/customer/{token}")
-def customer_view(token: str, lang: str | None = None):
+def customer_view(token: str, lang: str | None = None, preview: bool = False):
     ro = _ro_by_token(token)
+    if ro["status"] == "awaiting_customer" and not ro.get("customer_viewed_at") and not preview:
+        with db.tx() as c:  # first time the customer opens the estimate: tell the advisor
+            c.execute("UPDATE repair_orders SET customer_viewed_at=? WHERE id=?", (db.now(), ro["id"]))
+            db.audit(c, ro["id"], "Customer", "CUSTOMER_VIEWED", {})
     view = _customer_view(ro)
     view["preferred_lang"] = _preferred_lang(ro)
     langs = current_rules().region.languages
@@ -842,6 +862,7 @@ def customer_choose(token: str, body: ChooseBody):
                       (ro["customer"]["id"], ro["id"], total_points, round(total_co2, 1), "Greener part choice", db.now()))
             db.audit(c, ro["id"], "Green Points ledger", "POINTS_AWARDED", {"points": total_points, "co2_kg": round(total_co2, 1)})
         c.execute("UPDATE repair_orders SET status='customer_approved', customer_decided_at=? WHERE id=?", (db.now(), ro["id"]))
+        db.audit(c, ro["id"], "Customer", "CUSTOMER_CONFIRMED", {"points": total_points, "co2_kg": round(total_co2, 1)})
     return {"points_awarded": total_points, "co2_saved_kg": round(total_co2, 1), "view": _customer_view(ro_detail(ro["id"]))}
 
 
@@ -1062,6 +1083,205 @@ def esg_report(days: int = 90, make: str | None = None):
             "transport_kg_per_km": rules.co2.transport_kg_per_km,
             "oem_logistics_kg": rules.co2.oem_logistics_kg,
         },
+    }
+
+
+# ---------------------------------------------------------------- live alerts
+ALERT_EVENTS = ("ONLINE_BOOKING", "INSPECTION_COMPLETED", "CUSTOMER_VIEWED", "CUSTOMER_CONFIRMED", "CLAIM_LOGGED", "ADVISOR_APPROVED")
+
+
+def _alert_text(e: dict) -> str:
+    d = json.loads(e["detail"] or "{}")
+    ro = e["ro_id"] or ""
+    return {
+        "ONLINE_BOOKING": f"New online booking {ro}: a car is waiting for inspection",
+        "INSPECTION_COMPLETED": f"{e['actor']} finished inspecting {ro}",
+        "CUSTOMER_VIEWED": f"The customer opened the estimate for {ro}",
+        "CUSTOMER_CONFIRMED": f"The customer confirmed {ro}" + (f" · +{d.get('points')} Green Points" if d.get("points") else ""),
+        "CLAIM_LOGGED": f"Comeback logged on {ro}: {d.get('part', '')}",
+        "ADVISOR_APPROVED": f"{e['actor']} sent the estimate for {ro} to the customer",
+    }.get(e["event"], e["event"])
+
+
+@app.get("/api/events")
+def events(after: int | None = None):
+    """Alert feed for the advisor and technician screens. First call returns only the cursor."""
+    last = db.row("SELECT COALESCE(MAX(id), 0) AS m FROM audit_log")["m"]
+    if after is None:
+        return {"last_id": last, "events": []}
+    q = ",".join("?" * len(ALERT_EVENTS))
+    rows = db.rows(f"SELECT * FROM audit_log WHERE id>? AND event IN ({q}) ORDER BY id LIMIT 30", (after, *ALERT_EVENTS))
+    seen, out = set(), []
+    for e in rows:
+        key = (e["event"], e["ro_id"])
+        if key in seen:  # one alert per repair order per kind (approvals are logged per line)
+            continue
+        seen.add(key)
+        out.append({"id": e["id"], "ts": e["ts"], "ro_id": e["ro_id"], "event": e["event"], "text": _alert_text(e)})
+    return {"last_id": last, "events": out}
+
+
+# ---------------------------------------------------------------- technician bay mode
+@app.get("/api/bay")
+def bay():
+    """Cars the technician still has to look at: awaiting inspection, or lines not yet confirmed."""
+    out = []
+    for r in db.rows("SELECT r.*, v.make_model, v.year, v.km FROM repair_orders r JOIN vehicles v ON v.id=r.vehicle_id "
+                     "WHERE r.status IN ('open','recommended') ORDER BY r.created_at"):
+        lines = db.rows("SELECT l.id, l.tech_status, p.name FROM ro_lines l JOIN parts p ON p.id=l.part_id WHERE l.ro_id=?", (r["id"],))
+        pending = [l for l in lines if l["tech_status"] != "confirmed"]
+        needs_inspection = awaiting_inspection(r)
+        if not needs_inspection and not pending:
+            continue
+        out.append({"ro_id": r["id"], "vehicle": f"{r['year']} {r['make_model']}", "km": r["km"], "complaint": r["complaint"],
+                    "source": r.get("source"), "awaiting_inspection": needs_inspection, "lines": len(lines),
+                    "pending_lines": len(pending), "created_at": r["created_at"],
+                    "photos": db.row("SELECT COUNT(*) AS n FROM ro_photos WHERE ro_id=?", (r["id"],))["n"]})
+    return out
+
+
+class PhotoBody(BaseModel):
+    image: str
+    note: str = Field(default="", max_length=200)
+    line_id: int | None = None
+
+
+@app.post("/api/ros/{ro_id}/photos")
+def add_ro_photo(ro_id: str, body: PhotoBody):
+    """Technician photographs the fault on the car; the advisor sees it on the repair order."""
+    _editable(ro_id)
+    mime, raw = _decode_image(body.image)
+    with db.tx() as c:
+        c.execute("INSERT INTO ro_photos (ro_id, line_id, mime, data, note, taken_by, created_at) VALUES (?,?,?,?,?,?,?)",
+                  (ro_id, body.line_id, mime, raw, body.note.strip(), who("Technician"), db.now()))
+        db.audit(c, ro_id, who("Technician"), "INSPECTION_PHOTO", {"note": body.note})
+    return ro_detail(ro_id)
+
+
+@app.get("/api/ros/{ro_id}/photos/{pid}", include_in_schema=False)
+def ro_photo(ro_id: str, pid: int):
+    r = db.row("SELECT mime, data FROM ro_photos WHERE id=? AND ro_id=?", (pid, ro_id))
+    if not r:
+        raise HTTPException(404, "No photo")
+    return Response(content=r["data"], media_type=r["mime"], headers={"Cache-Control": "private, max-age=3600"})
+
+
+# ---------------------------------------------------------------- warranty comebacks & reliability
+@app.get("/api/fitted")
+def fitted_parts(q: str = ""):
+    """Parts fitted through PartWise (live jobs), to log a comeback against."""
+    rows = db.rows("SELECT o.id, o.ro_id, o.part_id, o.chosen_condition, o.source_kind, o.created_at, o.make, p.name AS part_name "
+                   "FROM outcomes o JOIN parts p ON p.id=o.part_id WHERE o.line_id IS NOT NULL ORDER BY o.id DESC LIMIT 100")
+    ql = q.strip().lower()
+    return [r for r in rows if not ql or ql in r["ro_id"].lower() or ql in r["part_name"].lower()][:30]
+
+
+class ClaimBody(BaseModel):
+    outcome_id: int
+    reason: str = Field(min_length=3, max_length=200)
+    resolution: str = "Replaced under warranty"
+    cost: int = Field(default=0, ge=0)
+
+
+@app.post("/api/claims")
+def log_claim(body: ClaimBody):
+    o = db.row("SELECT o.*, p.name AS part_name FROM outcomes o JOIN parts p ON p.id=o.part_id WHERE o.id=?", (body.outcome_id,))
+    if not o:
+        raise HTTPException(404, "Fitted part not found")
+    if body.resolution not in ("Replaced under warranty", "Repaired", "No fault found"):
+        raise HTTPException(422, "resolution must be: Replaced under warranty, Repaired or No fault found")
+    with db.tx() as c:
+        c.execute("INSERT INTO part_claims (outcome_id, ro_id, part_id, make, condition, source_kind, fitted_at, claimed_at, reason, resolution, cost, logged_by, simulated) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,0)",
+                  (o["id"], o["ro_id"], o["part_id"], o.get("make"), o["chosen_condition"], o.get("source_kind"), o["created_at"],
+                   db.now(), body.reason.strip(), body.resolution, body.cost, who("Staff")))
+        db.audit(c, o["ro_id"], who("Staff"), "CLAIM_LOGGED", {"part": o["part_name"], "condition": o["chosen_condition"], "reason": body.reason})
+    return {"ok": True}
+
+
+@app.get("/api/claims")
+def list_claims():
+    return db.rows("SELECT c.*, p.name AS part_name FROM part_claims c JOIN parts p ON p.id=c.part_id ORDER BY c.claimed_at DESC LIMIT 60")
+
+
+def _reliability(make: str | None = None, days: int = 365) -> dict:
+    since = (datetime.now() - timedelta(days=days)).isoformat()
+    mf, args = ("AND o.make=?", [make]) if make else ("", [])
+    fitted = db.rows(f"SELECT o.id, o.chosen_condition, o.category, o.line_id FROM outcomes o WHERE o.created_at>=? "
+                     f"AND o.decision!='WARRANTY' {mf}", (since, *args))
+    claims = db.rows(f"SELECT c.*, o.category FROM part_claims c JOIN outcomes o ON o.id=c.outcome_id "
+                     f"WHERE o.created_at>=? AND o.decision!='WARRANTY' {mf}", (since, *args))
+    def block(cond):
+        f = [x for x in fitted if x["chosen_condition"] == cond]
+        cl = [x for x in claims if x["condition"] == cond]
+        real = [x for x in cl if not x["simulated"]]
+        return {"fitted": len(f), "claims": len(cl), "rate": round(len(cl) / len(f), 4) if f else None,
+                "real_claims": len(real), "no_fault": sum(1 for x in cl if x["resolution"] == "No fault found")}
+    by_cat = defaultdict(lambda: {"fitted": 0, "claims": 0})
+    for x in fitted:
+        if x["chosen_condition"] != "new":
+            by_cat[x["category"]]["fitted"] += 1
+    for x in claims:
+        if x["condition"] != "new":
+            by_cat[x["category"]]["claims"] += 1
+    return {
+        "days": days, "make": make,
+        "by_condition": {c: block(c) for c in ("new", "remanufactured", "recycled")},
+        "green_by_category": sorted([{"category": k, **v, "rate": round(v["claims"] / v["fitted"], 4) if v["fitted"] else None}
+                                     for k, v in by_cat.items()], key=lambda r: -(r["fitted"])),
+        "simulated_claims": sum(1 for x in claims if x["simulated"]),
+        "real_claims": sum(1 for x in claims if not x["simulated"]),
+    }
+
+
+@app.get("/api/reliability")
+def reliability(days: int = 365):
+    u = CURRENT_USER.get() or {}
+    return _reliability(u.get("s") if u.get("r") == "oem" else None, max(30, min(days, 730)))
+
+
+# ---------------------------------------------------------------- carmaker partner portal
+@app.get("/api/oem")
+def oem_portal(days: int = 365):
+    u = CURRENT_USER.get() or {}
+    make = u.get("s")
+    if not make:
+        raise HTTPException(403, "No carmaker assigned to this account")
+    days = max(30, min(days, 730))
+    since = (datetime.now() - timedelta(days=days)).isoformat()
+    rows = db.rows("SELECT o.*, p.name AS part_name, p.new_price FROM outcomes o JOIN parts p ON p.id=o.part_id "
+                   "WHERE o.make=? AND o.created_at>=?", (make, since))
+    green = [r for r in rows if r["chosen_condition"] != "new"]
+    oem_reman = [r for r in green if r.get("source_kind") == "oem"]
+    roofs = {r["id"]: r["short"] for r in db.rows("SELECT id, short FROM rooftops")}
+    by_store = defaultdict(lambda: {"lines": 0, "green": 0, "oem": 0})
+    for r in rows:
+        b = by_store[roofs.get(r["rooftop_id"], r["rooftop_id"])]
+        b["lines"] += 1
+        b["green"] += r["chosen_condition"] != "new"
+        b["oem"] += r.get("source_kind") == "oem"
+    demand = defaultdict(lambda: {"green": 0, "oem": 0, "part_id": None})
+    for r in green:
+        d = demand[r["part_name"]]
+        d["green"] += 1
+        d["oem"] += r.get("source_kind") == "oem"
+        d["part_id"] = r["part_id"]
+    listed = {r["part_id"] for r in db.rows("SELECT DISTINCT l.part_id FROM supplier_listings l JOIN suppliers s ON s.id=l.supplier_id WHERE s.kind='oem'")}
+    recalls = db.rows("SELECT * FROM recalls WHERE make_model LIKE ?", (make + "%",))
+    return {
+        "make": make, "days": days, "dealer_group": current_rules().region.dealer_group,
+        "totals": {
+            "lines": len(rows), "green_parts": len(green), "carmaker_reman": len(oem_reman),
+            "carmaker_share_of_green": round(len(oem_reman) / len(green), 3) if green else 0,
+            "uptake": round(len(green) / max(1, sum(1 for r in rows if r["had_alternative"])), 3),
+            "co2_avoided_kg": round(sum(r["co2_saved_kg"] for r in rows), 1),
+            "customer_savings": sum(r["savings_inr"] for r in rows),
+            "carmaker_reman_revenue": sum(r["new_price"] - r["savings_inr"] for r in oem_reman),
+        },
+        "by_store": [{"store": k, **v, "green_share": round(v["green"] / v["lines"], 3) if v["lines"] else 0} for k, v in by_store.items()],
+        "parts": sorted([{"part": k, **v, "in_carmaker_catalogue": v["part_id"] in listed} for k, v in demand.items()], key=lambda x: -x["green"])[:12],
+        "catalogue_gaps": [k for k, v in sorted(demand.items(), key=lambda kv: -kv[1]["green"]) if v["part_id"] not in listed][:6],
+        "recalls": [{k: r[k] for k in ("id", "make_model", "year_from", "year_to", "title")} for r in recalls],
+        "reliability": _reliability(make, days),
     }
 
 

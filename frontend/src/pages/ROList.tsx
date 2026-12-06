@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Plus, Car, ChevronRight, ChevronDown, Zap, PackageSearch } from "lucide-react";
 import { api, can, type ROSummary } from "../api";
-import { DecisionChip, StatusPill, inr, Stat, Spinner, dist, odo } from "../ui";
+import { DecisionChip, StatusPill, inr, Stat, Spinner, dist, odo, since } from "../ui";
 
 interface IdleMatch { ro_id: string; customer: string; vehicle: string; part: string; inventory_id: number; rooftop: string; distance_km: number; condition: string; grade: string | null; price: number; savings: number; days_in_stock: number }
 interface IdleResp { matches: IdleMatch[]; idle_value: number; count: number }
@@ -105,6 +105,11 @@ export default function ROList() {
               <div className="flex items-center gap-2">
                 <span className="font-bold">{r.id}</span>
                 <StatusPill s={r.status} />
+                {r.status === "awaiting_customer" && (
+                  <span className={`chip ${r.customer_viewed_at ? "bg-malibu-400/20 text-malibu-700" : "bg-ink-800 text-slate-600"}`}>
+                    {r.customer_viewed_at ? `Opened · waiting ${since(r.approved_at)}` : `Not opened yet · ${since(r.approved_at)}`}
+                  </span>
+                )}
                 {r.source === "customer" && <span className="chip bg-mint-500/15 text-mint-300">ONLINE BOOKING</span>}
                 {r.awaiting_inspection && <span className="chip bg-amber-400/20 text-amber-800">AWAITING INSPECTION</span>}
               </div>

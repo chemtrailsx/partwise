@@ -242,10 +242,12 @@ def test_presenter_mode_skips_technician_step(client, staff):
 
 
 def test_nobody_can_change_rules_or_weights_over_the_api(client, staff):
-    for who in staff.values():
-        assert client.put("/api/rules", headers=who, json={"yaml": "version: 1"}).status_code in (404, 405)
-        assert client.post("/api/learning/apply", headers=who, json={}).status_code in (404, 405)
-    for who in ("sneha", "ravi", "asha"):  # only the dealer admin may even read them
+    for name, who in staff.items():
+        # the carmaker account is stopped at the door (403) before the missing route is reached
+        allowed = (403, 404, 405) if name == "meera" else (404, 405)
+        assert client.put("/api/rules", headers=who, json={"yaml": "version: 1"}).status_code in allowed
+        assert client.post("/api/learning/apply", headers=who, json={}).status_code in allowed
+    for who in ("sneha", "ravi", "asha", "meera"):  # only the dealer admin may even read them
         assert client.get("/api/rules", headers=staff[who]).status_code == 403
         assert client.get("/api/learning", headers=staff[who]).status_code == 403
         assert client.post("/api/rules/preview", headers=staff[who], json={}).status_code == 403
@@ -290,3 +292,64 @@ def test_each_role_can_read_only_its_own_pages(client, staff):
             else:
                 assert code == 403, f"{user} must not read {path}, got {code}"
     assert client.get("/api/ros").status_code == 401  # signed out
+
+
+# ---------------------------------------------------------------- bay mode, live alerts, comebacks, carmaker portal
+IMG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+
+
+def _book(client):
+    r = client.post("/api/intake", json={"vehicle": {"customer_name": "Bay Test", "phone": "+91 90000 55555", "make_model": "Hyundai Creta",
+                                                     "year": 2016, "km": 100000}, "complaint": "clicking when starting"}).json()
+    return r["ro_id"], r["token"]
+
+
+def test_bay_lists_cars_and_takes_photos(client, staff):
+    ro_id, _ = _book(client)
+    bay = {b["ro_id"]: b for b in client.get("/api/bay", headers=staff["ravi"]).json()}
+    assert bay[ro_id]["awaiting_inspection"]
+    assert client.get("/api/bay", headers=staff["sneha"]).status_code == 403
+    ro = client.post(f"/api/ros/{ro_id}/photos", headers=staff["ravi"], json={"image": IMG, "note": "Terminal corroded"}).json()
+    assert ro["photos"][0]["taken_by"] == "Ravi M."
+    assert client.get(ro["photos"][0]["url"], headers=staff["sneha"]).status_code == 200
+
+
+def test_live_alerts_follow_the_job(client, staff):
+    cursor = client.get("/api/events", headers=staff["sneha"]).json()["last_id"]
+    ro_id, token = _book(client)
+    client.post(f"/api/ros/{ro_id}/lines", headers=staff["ravi"], json={"part_id": "STM-1180"})
+    client.post(f"/api/ros/{ro_id}/inspect-all", headers=staff["ravi"], json={"status": "confirmed"})
+    client.post(f"/api/ros/{ro_id}/inspection-complete", headers=staff["ravi"])
+    lines = client.post(f"/api/ros/{ro_id}/analyze", headers=staff["sneha"]).json()["lines"]
+    client.post(f"/api/ros/{ro_id}/approve", headers=staff["sneha"],
+                json={"approvals": [{"line_id": l["id"], "option_id": l["recommendation"]["payload"]["recommended_id"]} for l in lines]})
+    client.get(f"/api/customer/{token}?preview=1")       # the advisor's preview must not count as "opened"
+    assert client.get(f"/api/events?after={cursor}", headers=staff["sneha"]).json()["events"][-1]["event"] != "CUSTOMER_VIEWED"
+    view = client.get(f"/api/customer/{token}").json()
+    client.post(f"/api/customer/{token}/choose", json={"choices": {}, "acknowledged": [l["line_id"] for l in view["lines"] if not l["fixed"]]})
+    kinds = [e["event"] for e in client.get(f"/api/events?after={cursor}", headers=staff["sneha"]).json()["events"]]
+    assert kinds == ["ONLINE_BOOKING", "INSPECTION_COMPLETED", "ADVISOR_APPROVED", "CUSTOMER_VIEWED", "CUSTOMER_CONFIRMED"]
+
+
+def test_comebacks_feed_reliability(client, staff):
+    before = client.get("/api/reliability", headers=staff["sneha"]).json()
+    assert before["simulated_claims"] > 0 and before["by_condition"]["new"]["fitted"] > 0
+    lines = analyze(client, staff, "RO-24817")
+    client.post("/api/ros/RO-24817/inspect-all", headers=staff["ravi"], json={"status": "confirmed"})
+    ro = client.post("/api/ros/RO-24817/approve", headers=staff["sneha"],
+                     json={"approvals": [{"line_id": l["id"], "option_id": payload(l)["recommended_id"]} for l in lines.values()]}).json()
+    view = client.get(f"/api/customer/{ro['customer_token']}").json()
+    client.post(f"/api/customer/{ro['customer_token']}/choose", json={"choices": {}, "acknowledged": [l["line_id"] for l in view["lines"] if not l["fixed"]]})
+    alt = next(f for f in client.get("/api/fitted?q=RO-24817", headers=staff["sneha"]).json() if f["part_name"] == "Alternator")
+    assert client.post("/api/claims", headers=staff["ravi"], json={"outcome_id": alt["id"], "reason": "Noise returned"}).status_code == 200
+    after = client.get("/api/reliability", headers=staff["sneha"]).json()
+    assert after["real_claims"] == before["real_claims"] + 1
+
+
+def test_carmaker_portal_is_scoped_to_its_make(client, staff):
+    o = client.get("/api/oem", headers=staff["meera"]).json()
+    assert o["make"] == "Hyundai" and o["totals"]["lines"] > 0
+    assert any(r["make_model"].startswith("Hyundai") for r in o["recalls"])
+    assert client.get("/api/ros", headers=staff["meera"]).status_code == 403
+    assert client.get("/api/dashboard", headers=staff["meera"]).status_code == 403
+    assert client.get("/api/oem", headers=staff["sneha"]).status_code == 403

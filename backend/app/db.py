@@ -94,6 +94,13 @@ CREATE TABLE IF NOT EXISTS users (
   username TEXT PRIMARY KEY, name TEXT, role TEXT, salt TEXT, pw_hash TEXT
 );
 CREATE TABLE IF NOT EXISTS app_settings (key TEXT PRIMARY KEY, value TEXT);
+CREATE TABLE IF NOT EXISTS ro_photos (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, ro_id TEXT, line_id INTEGER, mime TEXT, data BLOB, note TEXT, taken_by TEXT, created_at TEXT
+);
+CREATE TABLE IF NOT EXISTS part_claims (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, outcome_id INTEGER, ro_id TEXT, part_id TEXT, make TEXT, condition TEXT,
+  source_kind TEXT, fitted_at TEXT, claimed_at TEXT, reason TEXT, resolution TEXT, cost INTEGER, logged_by TEXT, simulated INTEGER DEFAULT 0
+);
 CREATE TABLE IF NOT EXISTS survey_responses (
   id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT, role TEXT, region TEXT, accept_reman TEXT,
   accept_recycled TEXT, discount_needed INTEGER, min_warranty_months INTEGER, top_factor TEXT, comment TEXT
@@ -137,7 +144,7 @@ def conn(restore: bool = True) -> sqlite3.Connection:
         _conn.executescript(SCHEMA)
         # Lightweight migrations for databases created by earlier builds.
         cols = {r[1] for r in _conn.execute("PRAGMA table_info(repair_orders)")}
-        for col, typ in (("source", "TEXT DEFAULT 'arc'"), ("diagnosis", "TEXT"), ("inspected_at", "TEXT")):
+        for col, typ in (("source", "TEXT DEFAULT 'arc'"), ("diagnosis", "TEXT"), ("inspected_at", "TEXT"), ("customer_viewed_at", "TEXT")):
             if col not in cols:
                 _conn.execute(f"ALTER TABLE repair_orders ADD COLUMN {col} {typ}")
                 if col == "inspected_at":  # repair orders that existed before this step count as inspected

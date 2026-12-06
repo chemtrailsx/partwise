@@ -20,6 +20,9 @@ import Login from "./pages/Login";
 import Survey from "./pages/Survey";
 import How from "./pages/How";
 import Roi from "./pages/Roi";
+import Bay from "./pages/Bay";
+import Warranty from "./pages/Warranty";
+import OemPortal from "./pages/Oem";
 
 // Load the region (currency, units, languages) before the first render.
 fetch("/api/meta").then((r) => r.json()).then((m) => { setRegion(m.region); setPresenter(m.presenter); }).catch(() => {}).finally(() =>
@@ -43,6 +46,9 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
           <Route path="/report" element={<Report />} />
           <Route path="/how" element={<How />} />
           <Route path="/roi" element={<Roi />} />
+          <Route path="/bay" element={<Bay />} />
+          <Route path="/warranty" element={<Warranty />} />
+          <Route path="/oem" element={<OemPortal />} />
           <Route path="/rules" element={<Rules />} />
           <Route path="/audit" element={<Audit />} />
           <Route path="*" element={<Navigate to="/ros" replace />} />

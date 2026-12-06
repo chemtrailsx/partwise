@@ -76,4 +76,6 @@ RECALLS = [
      "Free replacement with the updated OEM starter motor"),
     ("RC-26V-002", "Toyota Corolla", 2019, 2020, "PWM-0340", "Power window motor may overheat",
      "Free replacement with a revised OEM motor"),
+    ("RC-26V-009", "Hyundai Elantra", 2016, 2018, "WPR-0260", "Wiper motor may stop in heavy rain",
+     "Free replacement with an updated OEM wiper motor"),
 ]

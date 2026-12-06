@@ -14,6 +14,12 @@ let REGION: RegionCfg = {
 /** Called once at start-up with /api/meta's region, before the app renders. */
 export function setRegion(r?: Partial<RegionCfg>) { if (r) REGION = { ...REGION, ...r }; }
 export const region = () => REGION;
+/** "12 min" / "2 h 5 min" since an ISO time (server local time). */
+export function since(iso?: string | null): string {
+  if (!iso) return "";
+  const mins = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
+  return mins < 60 ? `${mins} min` : `${Math.floor(mins / 60)} h ${mins % 60} min`;
+}
 let PRESENTER = false;
 export function setPresenter(on?: boolean) { PRESENTER = !!on; }
 /** Presenter mode: the technician step isn't required on stage. */

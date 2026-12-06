@@ -109,6 +109,8 @@ export interface RO {
   created_at: string;
   customer_token: string | null;
   approved_at: string | null;
+  customer_viewed_at?: string | null;
+  photos?: { id: number; note: string; taken_by: string; at: string; url: string }[];
   customer_decided_at: string | null;
   source: "arc" | "customer" | null;
   awaiting_inspection?: boolean;
@@ -127,6 +129,8 @@ export interface Diagnosis { voice?: { language: string; english: string } }
 export interface Part { id: string; name: string; category: string; safety_critical: number; new_price: number }
 
 export interface ROSummary {
+  approved_at?: string | null;
+  customer_viewed_at?: string | null;
   source: "arc" | "customer" | null;
   awaiting_inspection?: boolean;
   id: string;
@@ -160,7 +164,7 @@ export interface Meta {
 export class ApiError extends Error {}
 
 // ---- staff session (customer pages never need it)
-export interface Me { username: string; name: string; role: "advisor" | "technician" | "parts" | "admin"; role_label: string }
+export interface Me { username: string; name: string; role: "advisor" | "technician" | "parts" | "oem" | "admin"; role_label: string; scope?: string | null }
 const TOKEN_KEY = "pw_token";
 const USER_KEY = "pw_user";
 
